@@ -8,10 +8,8 @@ if (!connectionString) {
   throw new Error("DATABASE_URL não foi configurada.");
 }
 
-const pool = mysql.createPool({
-  uri: connectionString,
-  connectionLimit: 5,
-  enableKeepAlive: true,
-});
+// TiDB Cloud exposes a MySQL-compatible endpoint. Keep TLS options in the
+// connection URL supplied by the TiDB dashboard; never hard-code credentials.
+const pool = mysql.createPool(connectionString);
 
 export const db = drizzle(pool, { schema, mode: "default" });
