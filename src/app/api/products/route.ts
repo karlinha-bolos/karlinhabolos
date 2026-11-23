@@ -34,21 +34,15 @@ export async function POST(request: NextRequest) {
     const flavorId = typeof body.flavorId === "string" ? body.flavorId : "";
     const size = body.size;
     const defaultPrice = typeof body.defaultPrice === "string" || typeof body.defaultPrice === "number" ? String(body.defaultPrice).replace(",", ".") : "";
-    if (!flavorId || !["small", "large"].includes(size) || !/^\\d{1,8}(\\.\\d{1,2})?$/.test(defaultPrice)) {
+    if (!flavorId || !["small", "large"].includes(size) || !/^\d{1,8}(\.\d{1,2})?$/.test(defaultPrice)) {
       return NextResponse.json({ error: "Confira o sabor, tamanho e preço." }, { status: 400 });
     }
     const db = getDb();
     const [flavor] = await db.select({ id: flavors.id }).from(flavors).where(eq(flavors.id, flavorId)).limit(1);
     if (!flavor) return NextResponse.json({ error: "Sabor não encontrado." }, { status: 404 });
-    const [existing] = await db.select({ id: products.id }).from(products)
-      .where(eq(products.flavorId, flavorId)).limit(50);
-    if (existing) {
-      const [sameSize] = await db.select({ id: products.id }).from(products)
-        .where(eq(products.flavorId, flavorId)).limit(50);
-      const productRows = await db.select().from(products).where(eq(products.flavorId, flavorId));
-      if (productRows.some(row => row.size === size)) {
-        return NextResponse.json({ error: "Esse sabor já possui preço cadastrado para esse tamanho." }, { status: 409 });
-      }
+    const productRows = await db.select().from(products).where(eq(products.flavorId, flavorId));
+    if (productRows.some(row => row.size === size)) {
+      return NextResponse.json({ error: "Esse sabor já possui preço cadastrado para esse tamanho." }, { status: 409 });
     }
     const id = randomUUID();
     await db.transaction(async (tx) => {
