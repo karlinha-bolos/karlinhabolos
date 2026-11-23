@@ -199,6 +199,9 @@ export const dailyDispatches = mysqlTable("daily_dispatches", {
   dispatchDate: date("dispatch_date").notNull(),
   smallQuantity: int("small_quantity").notNull().default(0),
   largeQuantity: int("large_quantity").notNull().default(0),
+  suggestedSmallQuantity: int("suggested_small_quantity").notNull().default(0),
+  suggestedLargeQuantity: int("suggested_large_quantity").notNull().default(0),
+  quantityChangeReason: text("quantity_change_reason"),
   quantityEnteredBy: varchar("quantity_entered_by", { length: 36 }).notNull(),
   allowanceForecast: decimal("allowance_forecast", { precision: 10, scale: 2 }).notNull().default("100.00"),
   status: mysqlEnum("status", ["planned", "dispatched", "returned", "closed"]).notNull().default("planned"),
@@ -350,3 +353,48 @@ export const systemSettings = mysqlTable("system_settings", {
 
 // Valores iniciais de sabores serão inseridos por seed idempotente:
 // Mesclado, Abacaxi, Laranja, Goiabada, Fubá, Tradicional e Formigueiro.
+
+
+// Conferência administrativa das devoluções: o relato do motorista não libera
+// automaticamente os bolos para o estoque. A validade original do lote é mantida.
+export const returnReviews = mysqlTable("return_reviews", {
+  id: id(),
+  closingId: varchar("closing_id", { length: 36 }).notNull(),
+  size: mysqlEnum("size", ["small", "large"]).notNull(),
+  quantity: int("quantity").notNull(),
+  condition: mysqlEnum("condition", ["good", "damaged", "expired", "other"]).notNull(),
+  driverNotes: text("driver_notes"),
+  disposition: mysqlEnum("disposition", ["pending", "approved_for_stock", "discarded"]).notNull().default("pending"),
+  reviewedBy: varchar("reviewed_by", { length: 36 }),
+  reviewNotes: text("review_notes"),
+  reviewedAt: timestamp("reviewed_at"),
+  originalBatchId: varchar("original_batch_id", { length: 36 }),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (table) => [index("return_review_closing_idx").on(table.closingId, table.size, table.disposition)]);
+
+// Cobertura de rota exige autorização explícita da administração e mantém
+// o motorista titular e o substituto identificados para auditoria.
+export const routeCoverages = mysqlTable("route_coverages", {
+  id: id(),
+  routeId: varchar("route_id", { length: 36 }).notNull(),
+  originalDriverId: varchar("original_driver_id", { length: 36 }).notNull(),
+  coveringDriverId: varchar("covering_driver_id", { length: 36 }).notNull(),
+  authorizedBy: varchar("authorized_by", { length: 36 }).notNull(),
+  coverageDate: date("coverage_date").notNull(),
+  reason: text("reason").notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (table) => [index("route_coverage_date_idx").on(table.coverageDate, table.routeId)]);
+
+// Previsão da diária no despacho e confirmação do pagamento no retorno.
+export const dispatchAllowancePayments = mysqlTable("dispatch_allowance_payments", {
+  id: id(),
+  dispatchId: varchar("dispatch_id", { length: 36 }).notNull(),
+  forecastAmount: decimal("forecast_amount", { precision: 10, scale: 2 }).notNull().default("100.00"),
+  paidAmount: decimal("paid_amount", { precision: 10, scale: 2 }),
+  paymentMethod: mysqlEnum("payment_method", ["cash", "pix", "other"]),
+  status: mysqlEnum("status", ["forecast", "paid", "cancelled"]).notNull().default("forecast"),
+  paidBy: varchar("paid_by", { length: 36 }),
+  paidAt: timestamp("paid_at"),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (table) => [uniqueIndex("dispatch_allowance_dispatch_uq").on(table.dispatchId)]);
