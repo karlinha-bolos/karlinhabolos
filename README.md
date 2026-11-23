@@ -30,3 +30,15 @@ Configure `DATABASE_URL` com a conexão TLS do TiDB Cloud antes de habilitar os 
 
 ## Segurança
 Nunca commitar `.env.local`, credenciais, tokens ou senhas.
+
+
+## Primeiro acesso administrativo
+
+1. Configure `DATABASE_URL` com a conexão TLS do TiDB Cloud.
+2. Configure `SESSION_SECRET` com um valor aleatório forte de pelo menos 32 bytes. Não use o texto de exemplo.
+3. Gere e revise a migração Drizzle antes de aplicar qualquer alteração ao banco.
+4. Depois que a tabela `users` existir, defina `ADMIN_CPF`, `ADMIN_NAME` e `ADMIN_PASSWORD` (mínimo de 12 caracteres), junto com `DATABASE_URL`.
+5. Execute `npm run admin:create` uma única vez. O script não altera um CPF já cadastrado.
+6. Remova `ADMIN_PASSWORD` do ambiente após a execução.
+
+A senha é armazenada com scrypt e o cookie de sessão é HttpOnly, assinado e com validade de 8 horas. Não coloque segredos no Git.
