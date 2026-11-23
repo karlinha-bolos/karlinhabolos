@@ -1,7 +1,7 @@
 import { randomUUID, randomBytes, scryptSync } from "node:crypto";
 import mysql from "mysql2/promise";
 
-const cpf = (process.env.ADMIN_CPF || "").replace(/\\D/g, "");
+const cpf = (process.env.ADMIN_CPF || "").replace(/\D/g, "");
 const name = (process.env.ADMIN_NAME || "").trim();
 const password = process.env.ADMIN_PASSWORD || "";
 const databaseUrl = process.env.DATABASE_URL;
