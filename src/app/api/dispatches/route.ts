@@ -35,7 +35,7 @@ export async function GET(request: NextRequest) {
       .innerJoin(users, eq(drivers.userId, users.id))
       .leftJoin(vehicles, eq(dailyDispatches.vehicleId, vehicles.id));
     const rows = user.role === "driver"
-      ? await base.where(and(eq(drivers.userId, user.id), ...(date ? [eq(dailyDispatches.dispatchDate, date)] : []))).orderBy(desc(dailyDispatches.dispatchDate)).limit(30)
+      ? await base.where(and(eq(drivers.userId, user.id), ...(date ? [eq(dailyDispatches.dispatchDate, new Date(`${date}T00:00:00.000Z`))] : []))).orderBy(desc(dailyDispatches.dispatchDate)).limit(30)
       : await base.where(date ? eq(dailyDispatches.dispatchDate, date) : undefined).orderBy(desc(dailyDispatches.dispatchDate)).limit(200);
     return NextResponse.json({ dispatches: rows }, { headers: { "Cache-Control": "no-store" } });
   } catch {
@@ -71,11 +71,11 @@ export async function POST(request: NextRequest) {
       .where(and(eq(drivers.id, driverId), eq(drivers.active, true), eq(users.active, true))).limit(1);
     if (!driver) return NextResponse.json({ error: "Motorista ativo não encontrado." }, { status: 404 });
     const [existing] = await db.select({ id: dailyDispatches.id }).from(dailyDispatches)
-      .where(and(eq(dailyDispatches.driverId, driverId), eq(dailyDispatches.dispatchDate, dispatchDate))).limit(1);
+      .where(and(eq(dailyDispatches.driverId, driverId), eq(dailyDispatches.dispatchDate, new Date(`${dispatchDate}T00:00:00.000Z`)))).limit(1);
     if (existing) return NextResponse.json({ error: "Já existe uma distribuição para esse motorista nessa data." }, { status: 409 });
     const id = randomUUID();
     const values = {
-      id, driverId, vehicleId: driver.vehicleId, dispatchDate, smallQuantity, largeQuantity,
+      id, driverId, vehicleId: driver.vehicleId, dispatchDate: new Date(`${dispatchDate}T00:00:00.000Z`), smallQuantity, largeQuantity,
       suggestedSmallQuantity, suggestedLargeQuantity, quantityChangeReason: reason || null,
       quantityEnteredBy: user.id, fuelWithdrawalLimit: driver.fuelWithdrawalLimit,
       status: "planned" as const,
