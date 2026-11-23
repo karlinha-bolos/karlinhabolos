@@ -8,9 +8,11 @@ import { getAuthenticatedUser } from "@/lib/auth";
 export const runtime = "nodejs";
 
 function money(value: unknown): number | null {
-  const parsed = typeof value === "number" ? value : Number(value);
-  return Number.isFinite(parsed) && parsed >= 0 && Math.round(parsed * 100) === parsed * 100
-    ? Math.round(parsed * 100) : null;
+  const raw = typeof value === "number" ? String(value) : typeof value === "string" ? value.trim() : "";
+  if (!/^\\d+(?:\\.\\d{1,2})?$/.test(raw)) return null;
+  const [whole, fraction = ""] = raw.split(".");
+  const cents = Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
+  return Number.isSafeInteger(cents) ? cents : null;
 }
 function quantity(value: unknown): number | null {
   const parsed = Number(value);
