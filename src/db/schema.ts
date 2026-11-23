@@ -203,7 +203,7 @@ export const dailyDispatches = mysqlTable("daily_dispatches", {
   suggestedLargeQuantity: int("suggested_large_quantity").notNull().default(0),
   quantityChangeReason: text("quantity_change_reason"),
   quantityEnteredBy: varchar("quantity_entered_by", { length: 36 }).notNull(),
-  allowanceForecast: decimal("allowance_forecast", { precision: 10, scale: 2 }).notNull().default("100.00"),
+  fuelAdvanceForecast: decimal("fuel_advance_forecast", { precision: 10, scale: 2 }).notNull().default("100.00"),
   status: mysqlEnum("status", ["planned", "dispatched", "returned", "closed"]).notNull().default("planned"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 }, (table) => [index("dispatch_driver_date_idx").on(table.driverId, table.dispatchDate)]);
@@ -241,6 +241,10 @@ export const dailyClosings = mysqlTable("daily_closings", {
   cashReceived: decimal("cash_received", { precision: 12, scale: 2 }).notNull().default("0"),
   pixReceived: decimal("pix_received", { precision: 12, scale: 2 }).notNull().default("0"),
   invoicedSales: decimal("invoiced_sales", { precision: 12, scale: 2 }).notNull().default("0"),
+  invoicedSaleCount: int("invoiced_sale_count").notNull().default(0),
+  grossSalesTotal: decimal("gross_sales_total", { precision: 12, scale: 2 }).notNull().default("0"),
+  fuelAdvanceDeduction: decimal("fuel_advance_deduction", { precision: 10, scale: 2 }).notNull().default("100.00"),
+  fuelSpentTotal: decimal("fuel_spent_total", { precision: 10, scale: 2 }).notNull().default("0"),
   discrepancyReason: text("discrepancy_reason"),
   returnCondition: text("return_condition"),
   submittedAt: timestamp("submitted_at"),
@@ -386,15 +390,27 @@ export const routeCoverages = mysqlTable("route_coverages", {
 }, (table) => [index("route_coverage_date_idx").on(table.coverageDate, table.routeId)]);
 
 // Previsão da diária no despacho e confirmação do pagamento no retorno.
-export const dispatchAllowancePayments = mysqlTable("dispatch_allowance_payments", {
+export const dispatchFuelAdvances = mysqlTable("dispatch_fuel_advances", {
   id: id(),
   dispatchId: varchar("dispatch_id", { length: 36 }).notNull(),
-  forecastAmount: decimal("forecast_amount", { precision: 10, scale: 2 }).notNull().default("100.00"),
-  paidAmount: decimal("paid_amount", { precision: 10, scale: 2 }),
-  paymentMethod: mysqlEnum("payment_method", ["cash", "pix", "other"]),
-  status: mysqlEnum("status", ["forecast", "paid", "cancelled"]).notNull().default("forecast"),
-  paidBy: varchar("paid_by", { length: 36 }),
-  paidAt: timestamp("paid_at"),
+  advanceAmount: decimal("advance_amount", { precision: 10, scale: 2 }).notNull().default("100.00"),
+  deliveredBy: varchar("delivered_by", { length: 36 }),
+  deliveredAt: timestamp("delivered_at"),
+  status: mysqlEnum("status", ["planned", "delivered", "cancelled"]).notNull().default("planned"),
   notes: text("notes"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
-}, (table) => [uniqueIndex("dispatch_allowance_dispatch_uq").on(table.dispatchId)]);
+}, (table) => [uniqueIndex("dispatch_fuel_advance_dispatch_uq").on(table.dispatchId)]);
+
+// Cada abastecimento é informado pelo motorista e conferido por comprovante.
+export const fuelReceipts = mysqlTable("fuel_receipts", {
+  id: id(),
+  dispatchId: varchar("dispatch_id", { length: 36 }).notNull(),
+  receiptNumber: varchar("receipt_number", { length: 100 }),
+  liters: decimal("liters", { precision: 10, scale: 3 }),
+  amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
+  fueledAt: timestamp("fueled_at").notNull(),
+  notes: text("notes"),
+  reviewedBy: varchar("reviewed_by", { length: 36 }),
+  reviewedAt: timestamp("reviewed_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (table) => [index("fuel_receipts_dispatch_idx").on(table.dispatchId, table.fueledAt)]);
