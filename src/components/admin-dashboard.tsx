@@ -40,8 +40,8 @@ export default function AdminDashboard() {
   const [search, setSearch] = useState("");
 
   const choose = (item: string) => {
-    if (item === "Clientes" || item === "Produtos e sabores") {
-      router.push(item === "Clientes" ? "/clientes" : "/produtos");
+    if (item === "Clientes" || item === "Produtos e sabores" || item === "Motoristas e veículos") {
+      router.push(item === "Clientes" ? "/clientes" : item === "Produtos e sabores" ? "/produtos" : "/motoristas");
       setMobileOpen(false);
       return;
     }
