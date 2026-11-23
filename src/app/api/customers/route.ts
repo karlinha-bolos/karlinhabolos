@@ -52,7 +52,7 @@ export async function POST(request: NextRequest) {
     if (!allowedPaymentModes.includes(paymentMode)) {
       return NextResponse.json({ error: "Forma de pagamento inválida." }, { status: 400 });
     }
-    if (creditLimit !== null && !/^\\d{1,10}(\\.\\d{1,2})?$/.test(creditLimit)) {
+    if (creditLimit !== null && !/^\d{1,10}(\.\d{1,2})?$/.test(creditLimit)) {
       return NextResponse.json({ error: "Limite de crédito inválido." }, { status: 400 });
     }
 
@@ -69,7 +69,7 @@ export async function POST(request: NextRequest) {
         entityId: id, before: null, after: values, reason: "Cadastro de cliente",
       });
     });
-    return NextResponse.json({ customer: { id, ...values, active: true } }, { status: 201 });
+    return NextResponse.json({ customer: { ...values, active: true } }, { status: 201 });
   } catch {
     return NextResponse.json({ error: "Não foi possível cadastrar o cliente." }, { status: 500 });
   }
