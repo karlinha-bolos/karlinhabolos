@@ -243,7 +243,6 @@ export const dailyClosings = mysqlTable("daily_closings", {
   invoicedSales: decimal("invoiced_sales", { precision: 12, scale: 2 }).notNull().default("0"),
   invoicedSaleCount: int("invoiced_sale_count").notNull().default(0),
   grossSalesTotal: decimal("gross_sales_total", { precision: 12, scale: 2 }).notNull().default("0"),
-  fuelCashWithdrawalsTotal: decimal("fuel_cash_withdrawals_total", { precision: 10, scale: 2 }).notNull().default("0"),
   fuelCashWithdrawalTotal: decimal("fuel_cash_withdrawal_total", { precision: 10, scale: 2 }).notNull().default("0"),
   discrepancyReason: text("discrepancy_reason"),
   returnCondition: text("return_condition"),
