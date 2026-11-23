@@ -19,7 +19,7 @@ export default function LoginPage() {
       const response = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ cpf: cpf.replace(/\\D/g, ""), password }),
+        body: JSON.stringify({ cpf: cpf.replace(/\D/g, ""), password }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Não foi possível entrar.");
