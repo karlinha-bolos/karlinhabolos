@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   Activity, ArrowDownLeft, ArrowUpRight, Bell, CakeSlice, CalendarDays,
   ChevronDown, ChevronLeft, ChevronRight, CircleHelp, ClipboardList,
@@ -71,7 +72,7 @@ export default function AdminDashboard() {
           <div className="mt-2 flex items-center gap-3 rounded-xl bg-[#faf7f9] p-3">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#ead9e2] text-xs font-bold text-[#8f4666]">AG</div>
             {!collapsed && <div className="min-w-0 flex-1"><p className="truncate text-xs font-bold">Administração</p><p className="text-[10px] text-[#9c909b]">Acesso administrativo</p></div>}
-            {!collapsed && <LogOut size={16} className="text-[#a99da7]"/>}
+            {!collapsed && <button onClick={logout} aria-label="Sair do sistema" title="Sair" className="rounded-lg p-1 text-[#a99da7] hover:bg-white hover:text-[#bd4d76]"><LogOut size={16}/></button>}
           </div>
         </div>
         <button onClick={() => setCollapsed(!collapsed)} className="absolute -right-3 top-[92px] hidden h-7 w-7 items-center justify-center rounded-full border border-[#eee8ed] bg-white text-[#897d88] shadow-sm lg:flex">{collapsed ? <ChevronRight size={15}/> : <ChevronLeft size={15}/>}</button>
