@@ -57,7 +57,7 @@ export const drivers = mysqlTable("drivers", {
   id: id(),
   userId: varchar("user_id", { length: 36 }).notNull(),
   vehicleId: varchar("vehicle_id", { length: 36 }),
-  dailyAllowance: decimal("daily_allowance", { precision: 10, scale: 2 }).notNull().default("100.00"),
+  fuelWithdrawalLimit: decimal("fuel_withdrawal_limit", { precision: 10, scale: 2 }).notNull().default("100.00"),
   active: boolean("active").notNull().default(true),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 }, (table) => [uniqueIndex("drivers_user_uq").on(table.userId)]);
@@ -203,7 +203,7 @@ export const dailyDispatches = mysqlTable("daily_dispatches", {
   suggestedLargeQuantity: int("suggested_large_quantity").notNull().default(0),
   quantityChangeReason: text("quantity_change_reason"),
   quantityEnteredBy: varchar("quantity_entered_by", { length: 36 }).notNull(),
-  fuelAdvanceForecast: decimal("fuel_advance_forecast", { precision: 10, scale: 2 }).notNull().default("100.00"),
+  fuelWithdrawalLimit: decimal("fuel_withdrawal_limit", { precision: 10, scale: 2 }).notNull().default("100.00"),
   status: mysqlEnum("status", ["planned", "dispatched", "returned", "closed"]).notNull().default("planned"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 }, (table) => [index("dispatch_driver_date_idx").on(table.driverId, table.dispatchDate)]);
@@ -243,7 +243,7 @@ export const dailyClosings = mysqlTable("daily_closings", {
   invoicedSales: decimal("invoiced_sales", { precision: 12, scale: 2 }).notNull().default("0"),
   invoicedSaleCount: int("invoiced_sale_count").notNull().default(0),
   grossSalesTotal: decimal("gross_sales_total", { precision: 12, scale: 2 }).notNull().default("0"),
-  fuelAdvanceDeduction: decimal("fuel_advance_deduction", { precision: 10, scale: 2 }).notNull().default("100.00"),
+  fuelCashWithdrawalsTotal: decimal("fuel_cash_withdrawals_total", { precision: 10, scale: 2 }).notNull().default("0"),
   fuelSpentTotal: decimal("fuel_spent_total", { precision: 10, scale: 2 }).notNull().default("0"),
   discrepancyReason: text("discrepancy_reason"),
   returnCondition: text("return_condition"),
@@ -277,7 +277,7 @@ export const cashMovements = mysqlTable("cash_movements", {
   id: id(),
   cashAccountId: varchar("cash_account_id", { length: 36 }).notNull(),
   sessionId: varchar("session_id", { length: 36 }),
-  movementType: mysqlEnum("movement_type", ["entry", "expense", "driver_delivery", "allowance_payment", "adjustment"]).notNull(),
+  movementType: mysqlEnum("movement_type", ["entry", "expense", "driver_delivery", "fuel_withdrawal", "adjustment"]).notNull(),
   paymentMethod: mysqlEnum("payment_method", ["cash", "pix", "other"]).notNull(),
   amount: decimal("amount", { precision: 12, scale: 2 }).notNull(),
   description: text("description").notNull(),
@@ -389,22 +389,23 @@ export const routeCoverages = mysqlTable("route_coverages", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 }, (table) => [index("route_coverage_date_idx").on(table.coverageDate, table.routeId)]);
 
-// Previsão da diária no despacho e confirmação do pagamento no retorno.
-export const dispatchFuelAdvances = mysqlTable("dispatch_fuel_advances", {
+// Retiradas de dinheiro do caixa da própria rota para abastecimento.
+// O limite padrão é R$ 100,00; não representa pagamento da empresa.
+export const fuelCashWithdrawals = mysqlTable("fuel_cash_withdrawals", {
   id: id(),
   dispatchId: varchar("dispatch_id", { length: 36 }).notNull(),
-  advanceAmount: decimal("advance_amount", { precision: 10, scale: 2 }).notNull().default("100.00"),
-  deliveredBy: varchar("delivered_by", { length: 36 }),
-  deliveredAt: timestamp("delivered_at"),
-  status: mysqlEnum("status", ["planned", "delivered", "cancelled"]).notNull().default("planned"),
+  amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
+  withdrawnAt: timestamp("withdrawn_at").notNull().defaultNow(),
   notes: text("notes"),
+  recordedBy: varchar("recorded_by", { length: 36 }).notNull(),
   createdAt: timestamp("created_at").notNull().defaultNow(),
-}, (table) => [uniqueIndex("dispatch_fuel_advance_dispatch_uq").on(table.dispatchId)]);
+}, (table) => [index("fuel_withdrawals_dispatch_idx").on(table.dispatchId, table.withdrawnAt)]);
 
-// Cada abastecimento é informado pelo motorista e conferido por comprovante.
+// Cada abastecimento é informado pelo motorista, vinculado à retirada quando aplicável e conferido por comprovante.
 export const fuelReceipts = mysqlTable("fuel_receipts", {
   id: id(),
   dispatchId: varchar("dispatch_id", { length: 36 }).notNull(),
+  withdrawalId: varchar("withdrawal_id", { length: 36 }),
   receiptNumber: varchar("receipt_number", { length: 100 }),
   liters: decimal("liters", { precision: 10, scale: 3 }),
   amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
