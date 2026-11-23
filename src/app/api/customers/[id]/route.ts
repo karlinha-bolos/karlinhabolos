@@ -31,7 +31,7 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
     const creditLimit = body.creditLimit === undefined ? before.creditLimit :
       body.creditLimit === "" || body.creditLimit === null ? null : String(body.creditLimit);
     if (!name || name.length > 180 || (contactName?.length ?? 0) > 140 || (phone?.length ?? 0) > 30 || (address?.length ?? 0) > 5000 ||
-      !paymentModes.includes(paymentMode) || (creditLimit !== null && !/^\\d{1,10}(\\.\\d{1,2})?$/.test(creditLimit))) {
+      !paymentModes.includes(paymentMode) || (creditLimit !== null && !/^\d{1,10}(\.\d{1,2})?$/.test(creditLimit))) {
       return NextResponse.json({ error: "Confira os campos e tente novamente." }, { status: 400 });
     }
 
