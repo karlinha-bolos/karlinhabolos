@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { useRouter } from "next/navigation";
 import {
   Activity, ArrowDownLeft, ArrowUpRight, Bell, CakeSlice, CalendarDays,
   ChevronDown, ChevronLeft, ChevronRight, CircleHelp, ClipboardList,
@@ -34,14 +33,26 @@ const quickActions = [
 ];
 
 export default function AdminDashboard() {
+  const router = useRouter();
   const [active, setActive] = useState("Painel administrativo");
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [search, setSearch] = useState("");
 
   const choose = (item: string) => {
+    if (item === "Clientes") {
+      router.push("/clientes");
+      setMobileOpen(false);
+      return;
+    }
     setActive(item);
     setMobileOpen(false);
+  };
+
+  const logout = async () => {
+    await fetch("/api/auth/logout", { method: "POST" });
+    router.replace("/login");
+    router.refresh();
   };
 
   return (
