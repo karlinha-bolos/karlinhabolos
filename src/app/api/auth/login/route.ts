@@ -9,7 +9,7 @@ export const runtime = "nodejs";
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const cpf = typeof body.cpf === "string" ? body.cpf.replace(/\\D/g, "") : "";
+    const cpf = typeof body.cpf === "string" ? body.cpf.replace(/\D/g, "") : "";
     const password = typeof body.password === "string" ? body.password : "";
     if (cpf.length !== 11 || password.length < 1 || password.length > 128) {
       return NextResponse.json({ error: "CPF ou senha inválidos." }, { status: 400 });
