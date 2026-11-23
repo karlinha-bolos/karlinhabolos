@@ -244,7 +244,7 @@ export const dailyClosings = mysqlTable("daily_closings", {
   invoicedSaleCount: int("invoiced_sale_count").notNull().default(0),
   grossSalesTotal: decimal("gross_sales_total", { precision: 12, scale: 2 }).notNull().default("0"),
   fuelCashWithdrawalsTotal: decimal("fuel_cash_withdrawals_total", { precision: 10, scale: 2 }).notNull().default("0"),
-  fuelSpentTotal: decimal("fuel_spent_total", { precision: 10, scale: 2 }).notNull().default("0"),
+  fuelCashWithdrawalTotal: decimal("fuel_cash_withdrawal_total", { precision: 10, scale: 2 }).notNull().default("0"),
   discrepancyReason: text("discrepancy_reason"),
   returnCondition: text("return_condition"),
   submittedAt: timestamp("submitted_at"),
@@ -388,30 +388,3 @@ export const routeCoverages = mysqlTable("route_coverages", {
   reason: text("reason").notNull(),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 }, (table) => [index("route_coverage_date_idx").on(table.coverageDate, table.routeId)]);
-
-// Retiradas de dinheiro do caixa da própria rota para abastecimento.
-// O limite padrão é R$ 100,00; não representa pagamento da empresa.
-export const fuelCashWithdrawals = mysqlTable("fuel_cash_withdrawals", {
-  id: id(),
-  dispatchId: varchar("dispatch_id", { length: 36 }).notNull(),
-  amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
-  withdrawnAt: timestamp("withdrawn_at").notNull().defaultNow(),
-  notes: text("notes"),
-  recordedBy: varchar("recorded_by", { length: 36 }).notNull(),
-  createdAt: timestamp("created_at").notNull().defaultNow(),
-}, (table) => [index("fuel_withdrawals_dispatch_idx").on(table.dispatchId, table.withdrawnAt)]);
-
-// Cada abastecimento é informado pelo motorista, vinculado à retirada quando aplicável e conferido por comprovante.
-export const fuelReceipts = mysqlTable("fuel_receipts", {
-  id: id(),
-  dispatchId: varchar("dispatch_id", { length: 36 }).notNull(),
-  withdrawalId: varchar("withdrawal_id", { length: 36 }),
-  receiptNumber: varchar("receipt_number", { length: 100 }),
-  liters: decimal("liters", { precision: 10, scale: 3 }),
-  amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
-  fueledAt: timestamp("fueled_at").notNull(),
-  notes: text("notes"),
-  reviewedBy: varchar("reviewed_by", { length: 36 }),
-  reviewedAt: timestamp("reviewed_at"),
-  createdAt: timestamp("created_at").notNull().defaultNow(),
-}, (table) => [index("fuel_receipts_dispatch_idx").on(table.dispatchId, table.fueledAt)]);
