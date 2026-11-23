@@ -1,0 +1,107 @@
+import { NextRequest, NextResponse } from "next/server";
+import { and, eq } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
+import { getDb } from "@/db";
+import { auditLogs, dailyClosings, dailyDispatches, drivers } from "@/db/schema";
+import { getAuthenticatedUser } from "@/lib/auth";
+
+export const runtime = "nodejs";
+
+function money(value: unknown): number | null {
+  const parsed = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(parsed) && parsed >= 0 && Math.round(parsed * 100) === parsed * 100
+    ? Math.round(parsed * 100) : null;
+}
+function quantity(value: unknown): number | null {
+  const parsed = Number(value);
+  return Number.isInteger(parsed) && parsed >= 0 && parsed <= 10000 ? parsed : null;
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    const user = await getAuthenticatedUser();
+    if (!user || user.role !== "driver") {
+      return NextResponse.json({ error: "Acesso não autorizado." }, { status: 401 });
+    }
+    const body = await request.json();
+    const dispatchId = typeof body.dispatchId === "string" ? body.dispatchId : "";
+    const grossSalesTotal = money(body.grossSalesTotal);
+    const cashReceived = money(body.cashReceived);
+    const pixReceived = money(body.pixReceived);
+    const invoicedSales = money(body.invoicedSales);
+    const fuelCashWithdrawalTotal = money(body.fuelCashWithdrawalTotal ?? 0);
+    const smallExchanged = quantity(body.smallExchanged);
+    const largeExchanged = quantity(body.largeExchanged);
+    const smallReturned = quantity(body.smallReturned);
+    const largeReturned = quantity(body.largeReturned);
+    const discrepancyReason = typeof body.discrepancyReason === "string" ? body.discrepancyReason.trim() : "";
+    const returnCondition = typeof body.returnCondition === "string" ? body.returnCondition.trim() : "";
+
+    if (!dispatchId || [grossSalesTotal, cashReceived, pixReceived, invoicedSales, fuelCashWithdrawalTotal,
+      smallExchanged, largeExchanged, smallReturned, largeReturned].some(value => value === null)) {
+      return NextResponse.json({ error: "Confira os valores e quantidades informados." }, { status: 400 });
+    }
+    const receivedTotal = cashReceived! + pixReceived! + invoicedSales!;
+    if (Math.abs(grossSalesTotal! - receivedTotal) > 0 && !discrepancyReason) {
+      return NextResponse.json({ error: "Informe o motivo quando o total vendido for diferente da soma de dinheiro, Pix e faturado." }, { status: 400 });
+    }
+    if ((smallReturned! + largeReturned! > 0) && !returnCondition) {
+      return NextResponse.json({ error: "Descreva a condição dos bolos que retornaram." }, { status: 400 });
+    }
+
+    const db = getDb();
+    const [driver] = await db.select({ id: drivers.id }).from(drivers)
+      .where(and(eq(drivers.userId, user.id), eq(drivers.active, true))).limit(1);
+    if (!driver) return NextResponse.json({ error: "Motorista não encontrado." }, { status: 404 });
+
+    const [dispatch] = await db.select({
+      id: dailyDispatches.id,
+      fuelWithdrawalLimit: dailyDispatches.fuelWithdrawalLimit,
+      status: dailyDispatches.status,
+    }).from(dailyDispatches).where(and(
+      eq(dailyDispatches.id, dispatchId),
+      eq(dailyDispatches.driverId, driver.id),
+    )).limit(1);
+    if (!dispatch) return NextResponse.json({ error: "Distribuição não encontrada para este motorista." }, { status: 404 });
+    if (fuelCashWithdrawalTotal! > Math.round(Number(dispatch.fuelWithdrawalLimit) * 100)) {
+      return NextResponse.json({ error: `A retirada de combustível não pode ultrapassar R$ ${Number(dispatch.fuelWithdrawalLimit).toFixed(2).replace(".", ",")}.` }, { status: 400 });
+    }
+
+    const [existing] = await db.select({ id: dailyClosings.id }).from(dailyClosings)
+      .where(eq(dailyClosings.dispatchId, dispatchId)).limit(1);
+    if (existing) return NextResponse.json({ error: "Já existe um fechamento para esta distribuição." }, { status: 409 });
+
+    const closingId = randomUUID();
+    const values = {
+      id: closingId,
+      dispatchId,
+      driverId: driver.id,
+      smallExchanged: smallExchanged!,
+      largeExchanged: largeExchanged!,
+      smallReturned: smallReturned!,
+      largeReturned: largeReturned!,
+      cashReceived: (cashReceived! / 100).toFixed(2),
+      pixReceived: (pixReceived! / 100).toFixed(2),
+      invoicedSales: (invoicedSales! / 100).toFixed(2),
+      grossSalesTotal: (grossSalesTotal! / 100).toFixed(2),
+      fuelCashWithdrawalTotal: (fuelCashWithdrawalTotal! / 100).toFixed(2),
+      discrepancyReason: discrepancyReason || null,
+      returnCondition: returnCondition || null,
+      submittedAt: new Date(),
+      status: "submitted" as const,
+    };
+    await db.transaction(async tx => {
+      await tx.insert(dailyClosings).values(values);
+      await tx.update(dailyDispatches).set({ status: "returned" }).where(eq(dailyDispatches.id, dispatchId));
+      await tx.insert(auditLogs).values({
+        id: randomUUID(), userId: user.id, action: "submit", entity: "daily_closing",
+        entityId: closingId, before: null,
+        after: { ...values, salesMode: "consolidated_total_only" },
+        reason: "Prestação de contas enviada pelo motorista",
+      });
+    });
+    return NextResponse.json({ closing: values }, { status: 201 });
+  } catch {
+    return NextResponse.json({ error: "Não foi possível enviar a prestação de contas." }, { status: 500 });
+  }
+}
