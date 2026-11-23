@@ -36,7 +36,7 @@ export async function GET(request: NextRequest) {
       .leftJoin(vehicles, eq(dailyDispatches.vehicleId, vehicles.id));
     const rows = user.role === "driver"
       ? await base.where(and(eq(drivers.userId, user.id), ...(date ? [eq(dailyDispatches.dispatchDate, new Date(`${date}T00:00:00.000Z`))] : []))).orderBy(desc(dailyDispatches.dispatchDate)).limit(30)
-      : await base.where(date ? eq(dailyDispatches.dispatchDate, date) : undefined).orderBy(desc(dailyDispatches.dispatchDate)).limit(200);
+      : await base.where(date ? eq(dailyDispatches.dispatchDate, new Date(`${date}T00:00:00.000Z`)) : undefined).orderBy(desc(dailyDispatches.dispatchDate)).limit(200);
     return NextResponse.json({ dispatches: rows }, { headers: { "Cache-Control": "no-store" } });
   } catch {
     return NextResponse.json({ error: "Não foi possível carregar as distribuições." }, { status: 500 });
