@@ -1,15 +1,29 @@
-import { drizzle } from "drizzle-orm/mysql2";
-import mysql from "mysql2/promise";
+import { drizzle, type MySql2Database } from "drizzle-orm/mysql2";
+import mysql, { type Pool } from "mysql2/promise";
 import * as schema from "./schema";
 
-const connectionString = process.env.DATABASE_URL;
+let pool: Pool | undefined;
+let database: MySql2Database<typeof schema> | undefined;
 
-if (!connectionString) {
-  throw new Error("DATABASE_URL não foi configurada.");
+// Conexão criada sob demanda: o build da Vercel não precisa de DATABASE_URL.
+// Em produção, configure DATABASE_URL com TLS no painel da Vercel.
+export function getDb() {
+  const connectionString = process.env.DATABASE_URL;
+  if (!connectionString) {
+    throw new Error("DATABASE_URL não foi configurada.");
+  }
+
+  if (!pool) {
+    pool = mysql.createPool({
+      uri: connectionString,
+      connectionLimit: 5,
+      enableKeepAlive: true,
+      keepAliveInitialDelay: 0,
+    });
+    database = drizzle(pool, { schema, mode: "default" });
+  }
+
+  return database!;
 }
 
-// TiDB Cloud exposes a MySQL-compatible endpoint. Keep TLS options in the
-// connection URL supplied by the TiDB dashboard; never hard-code credentials.
-const pool = mysql.createPool(connectionString);
-
-export const db = drizzle(pool, { schema, mode: "default" });
+export type Database = ReturnType<typeof getDb>;
