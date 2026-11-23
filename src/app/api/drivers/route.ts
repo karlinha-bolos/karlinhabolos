@@ -49,11 +49,18 @@ export async function POST(request: NextRequest) {
     if (existing) return NextResponse.json({ error: "Já existe um usuário com esse CPF." }, { status: 409 });
     const userId = randomUUID();
     const driverId = randomUUID();
-    const vehicleId = plate ? randomUUID() : null;
+    let vehicleId: string | null = null;
+    if (plate) {
+      const [existingVehicle] = await db.select().from(vehicles).where(eq(vehicles.plate, plate)).limit(1);
+      if (existingVehicle && existingVehicle.model !== model) {
+        return NextResponse.json({ error: "Essa placa já está cadastrada com outro modelo." }, { status: 409 });
+      }
+      vehicleId = existingVehicle?.id ?? randomUUID();
+    }
     const passwordHash = await hashPassword(password);
     await db.transaction(async (tx) => {
       await tx.insert(users).values({ id: userId, cpf, name, passwordHash, role: "driver" });
-      if (vehicleId) await tx.insert(vehicles).values({ id: vehicleId, plate, model });
+      if (vehicleId && !((await tx.select({ id: vehicles.id }).from(vehicles).where(eq(vehicles.id, vehicleId)).limit(1))[0])) await tx.insert(vehicles).values({ id: vehicleId, plate, model });
       await tx.insert(drivers).values({ id: driverId, userId, vehicleId, fuelWithdrawalLimit: "100.00" });
       await tx.insert(auditLogs).values({
         id: randomUUID(), userId: admin.id, action: "create", entity: "driver",
