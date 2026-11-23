@@ -27,7 +27,7 @@ export async function POST(request: NextRequest) {
     const user = await manager();
     if (!user) return NextResponse.json({ error: "Acesso não autorizado." }, { status: 401 });
     const body = await request.json();
-    const name = typeof body.name === "string" ? body.name.trim().replace(/\\s+/g, " ") : "";
+    const name = typeof body.name === "string" ? body.name.trim().replace(/\s+/g, " ") : "";
     if (!name || name.length > 100) return NextResponse.json({ error: "Informe um nome de sabor válido." }, { status: 400 });
     const db = getDb();
     const [existing] = await db.select({ id: flavors.id }).from(flavors).where(eq(flavors.name, name)).limit(1);
