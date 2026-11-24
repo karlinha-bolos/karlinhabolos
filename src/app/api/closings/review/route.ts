@@ -31,6 +31,7 @@ export async function GET() {
       cashReceived: dailyClosings.cashReceived,
       pixReceived: dailyClosings.pixReceived,
       invoicedSales: dailyClosings.invoicedSales,
+      invoicedSaleCount: dailyClosings.invoicedSaleCount,
       grossSalesTotal: dailyClosings.grossSalesTotal,
       fuelCashWithdrawalTotal: dailyClosings.fuelCashWithdrawalTotal,
       returnCondition: dailyClosings.returnCondition,
