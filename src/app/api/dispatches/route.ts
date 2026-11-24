@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { and, desc, eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { getDb } from "@/db";
-import { auditLogs, dailyDispatches, drivers, users, vehicles } from "@/db/schema";
+import { auditLogs, dailyClosings, dailyDispatches, drivers, users, vehicles } from "@/db/schema";
 import { getAuthenticatedUser } from "@/lib/auth";
 
 export const runtime = "nodejs";
@@ -30,10 +30,25 @@ export async function GET(request: NextRequest) {
       status: dailyDispatches.status,
       plate: vehicles.plate,
       model: vehicles.model,
+      closingId: dailyClosings.id,
+      closingStatus: dailyClosings.status,
+      closingReviewNote: dailyClosings.discrepancyReason,
+      closingSmallExchanged: dailyClosings.smallExchanged,
+      closingLargeExchanged: dailyClosings.largeExchanged,
+      closingSmallReturned: dailyClosings.smallReturned,
+      closingLargeReturned: dailyClosings.largeReturned,
+      closingCashReceived: dailyClosings.cashReceived,
+      closingPixReceived: dailyClosings.pixReceived,
+      closingInvoicedSales: dailyClosings.invoicedSales,
+      closingInvoicedSaleCount: dailyClosings.invoicedSaleCount,
+      closingGrossSalesTotal: dailyClosings.grossSalesTotal,
+      closingFuelCashWithdrawalTotal: dailyClosings.fuelCashWithdrawalTotal,
+      closingReturnCondition: dailyClosings.returnCondition,
     }).from(dailyDispatches)
       .innerJoin(drivers, eq(dailyDispatches.driverId, drivers.id))
       .innerJoin(users, eq(drivers.userId, users.id))
-      .leftJoin(vehicles, eq(dailyDispatches.vehicleId, vehicles.id));
+      .leftJoin(vehicles, eq(dailyDispatches.vehicleId, vehicles.id))
+      .leftJoin(dailyClosings, eq(dailyClosings.dispatchId, dailyDispatches.id));
     const rows = user.role === "driver"
       ? await base.where(and(eq(drivers.userId, user.id), ...(date ? [eq(dailyDispatches.dispatchDate, new Date(`${date}T00:00:00.000Z`))] : []))).orderBy(desc(dailyDispatches.dispatchDate)).limit(30)
       : await base.where(date ? eq(dailyDispatches.dispatchDate, new Date(`${date}T00:00:00.000Z`)) : undefined).orderBy(desc(dailyDispatches.dispatchDate)).limit(200);
