@@ -30,7 +30,8 @@ export async function POST(request: NextRequest) {
     const grossSalesTotal = money(body.grossSalesTotal);
     const cashReceived = money(body.cashReceived);
     const pixReceived = money(body.pixReceived);
-    const invoicedSales = money(body.invoicedSales);\n    const invoicedSaleCount = quantity(body.invoicedSaleCount ?? 0);
+    const invoicedSales = money(body.invoicedSales);
+    const invoicedSaleCount = quantity(body.invoicedSaleCount ?? 0);
     const fuelCashWithdrawalTotal = money(body.fuelCashWithdrawalTotal ?? 0);
     const smallExchanged = quantity(body.smallExchanged);
     const largeExchanged = quantity(body.largeExchanged);
@@ -84,7 +85,8 @@ export async function POST(request: NextRequest) {
       largeReturned: largeReturned!,
       cashReceived: (cashReceived! / 100).toFixed(2),
       pixReceived: (pixReceived! / 100).toFixed(2),
-      invoicedSales: (invoicedSales! / 100).toFixed(2),\n      invoicedSaleCount: invoicedSaleCount!,
+      invoicedSales: (invoicedSales! / 100).toFixed(2),
+      invoicedSaleCount: invoicedSaleCount!,
       grossSalesTotal: (grossSalesTotal! / 100).toFixed(2),
       fuelCashWithdrawalTotal: (fuelCashWithdrawalTotal! / 100).toFixed(2),
       discrepancyReason: discrepancyReason || null,
