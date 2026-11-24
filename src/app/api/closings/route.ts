@@ -30,7 +30,7 @@ export async function POST(request: NextRequest) {
     const grossSalesTotal = money(body.grossSalesTotal);
     const cashReceived = money(body.cashReceived);
     const pixReceived = money(body.pixReceived);
-    const invoicedSales = money(body.invoicedSales);
+    const invoicedSales = money(body.invoicedSales);\n    const invoicedSaleCount = quantity(body.invoicedSaleCount ?? 0);
     const fuelCashWithdrawalTotal = money(body.fuelCashWithdrawalTotal ?? 0);
     const smallExchanged = quantity(body.smallExchanged);
     const largeExchanged = quantity(body.largeExchanged);
@@ -39,7 +39,7 @@ export async function POST(request: NextRequest) {
     const discrepancyReason = typeof body.discrepancyReason === "string" ? body.discrepancyReason.trim() : "";
     const returnCondition = typeof body.returnCondition === "string" ? body.returnCondition.trim() : "";
 
-    if (!dispatchId || [grossSalesTotal, cashReceived, pixReceived, invoicedSales, fuelCashWithdrawalTotal,
+    if (!dispatchId || [grossSalesTotal, cashReceived, pixReceived, invoicedSales, invoicedSaleCount, fuelCashWithdrawalTotal,
       smallExchanged, largeExchanged, smallReturned, largeReturned].some(value => value === null)) {
       return NextResponse.json({ error: "Confira os valores e quantidades informados." }, { status: 400 });
     }
@@ -84,7 +84,7 @@ export async function POST(request: NextRequest) {
       largeReturned: largeReturned!,
       cashReceived: (cashReceived! / 100).toFixed(2),
       pixReceived: (pixReceived! / 100).toFixed(2),
-      invoicedSales: (invoicedSales! / 100).toFixed(2),
+      invoicedSales: (invoicedSales! / 100).toFixed(2),\n      invoicedSaleCount: invoicedSaleCount!,
       grossSalesTotal: (grossSalesTotal! / 100).toFixed(2),
       fuelCashWithdrawalTotal: (fuelCashWithdrawalTotal! / 100).toFixed(2),
       discrepancyReason: discrepancyReason || null,
