@@ -32,7 +32,13 @@ export async function GET() {
       .innerJoin(drivers, eq(dailyClosings.driverId, drivers.id))
       .innerJoin(users, eq(drivers.userId, users.id))
       .orderBy(asc(returnReviews.disposition), asc(dailyClosings.submittedAt));
-    return NextResponse.json({ returns: rows }, { headers: { "Cache-Control": "no-store" } });
+    const batches = await getDb().select({
+      id: productionBatches.id,
+      batchCode: productionBatches.batchCode,
+      size: productionBatches.size,
+      expiresAt: productionBatches.expiresAt,
+    }).from(productionBatches).where(eq(productionBatches.status, "available")).orderBy(asc(productionBatches.expiresAt));
+    return NextResponse.json({ returns: rows, batches }, { headers: { "Cache-Control": "no-store" } });
   } catch {
     return NextResponse.json({ error: "Não foi possível carregar as devoluções." }, { status: 500 });
   }
