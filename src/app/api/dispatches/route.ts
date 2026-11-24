@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { and, desc, eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { getDb } from "@/db";
-import { auditLogs, dailyClosings, dailyDispatches, drivers, users, vehicles } from "@/db/schema";
+import { auditLogs, cakeStockMovements, dailyClosings, dailyDispatches, drivers, users, vehicles } from "@/db/schema";
 import { getAuthenticatedUser } from "@/lib/auth";
 
 export const runtime = "nodejs";
@@ -96,7 +96,13 @@ export async function POST(request: NextRequest) {
       status: "planned" as const,
     };
     await db.transaction(async (tx) => {
+      const movements = await tx.select({ size: cakeStockMovements.size, movementType: cakeStockMovements.movementType, quantity: cakeStockMovements.quantity }).from(cakeStockMovements);
+      const stock = { small: 0, large: 0 };
+      for (const movement of movements) stock[movement.size] += (["production", "return", "adjustment"].includes(movement.movementType) ? 1 : -1) * Number(movement.quantity);
+      if (smallQuantity > stock.small || largeQuantity > stock.large) throw new Error("STOCK_INSUFFICIENT");
       await tx.insert(dailyDispatches).values(values);
+      if (smallQuantity > 0) await tx.insert(cakeStockMovements).values({ id: randomUUID(), size: "small", movementType: "dispatch", quantity: smallQuantity, driverId, referenceId: id, notes: "Carga diária enviada ao motorista", createdBy: user.id });
+      if (largeQuantity > 0) await tx.insert(cakeStockMovements).values({ id: randomUUID(), size: "large", movementType: "dispatch", quantity: largeQuantity, driverId, referenceId: id, notes: "Carga diária enviada ao motorista", createdBy: user.id });
       await tx.insert(auditLogs).values({
         id: randomUUID(), userId: user.id, action: "create", entity: "daily_dispatch",
         entityId: id, before: null,
