@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { getDb } from "@/db";
-import { auditLogs, dailyClosings, dailyDispatches, drivers, returnReviews } from "@/db/schema";
+import { auditLogs, cashAccounts, cashMovements, cashSessions, dailyClosings, dailyDispatches, drivers, returnReviews } from "@/db/schema";
 import { getAuthenticatedUser } from "@/lib/auth";
 
 export const runtime = "nodejs";
@@ -95,6 +95,30 @@ export async function POST(request: NextRequest) {
       status: "submitted" as const,
     };
     await db.transaction(async tx => {
+      if (fuelCashWithdrawalTotal! > 0) {
+        const [account] = await tx.select({ id: cashAccounts.id, active: cashAccounts.active })
+          .from(cashAccounts).where(and(eq(cashAccounts.driverId, driver.id), eq(cashAccounts.accountType, "driver"))).limit(1);
+        if (!account || !account.active) throw new Error("CASH_ACCOUNT_MISSING");
+        const [session] = await tx.select({ id: cashSessions.id, openingBalance: cashSessions.openingBalance })
+          .from(cashSessions).where(and(eq(cashSessions.cashAccountId, account.id), eq(cashSessions.status, "open"))).orderBy(desc(cashSessions.openedAt)).limit(1);
+        if (!session) throw new Error("CASH_SESSION_CLOSED");
+        const movements = await tx.select({ movementType: cashMovements.movementType, amount: cashMovements.amount })
+          .from(cashMovements).where(eq(cashMovements.sessionId, session.id));
+        const balanceCents = Math.round(Number(session.openingBalance) * 100) + movements.reduce((sum, movement) => {
+          const cents = Math.round(Number(movement.amount) * 100);
+          if (movement.movementType === "expense" || movement.movementType === "fuel_withdrawal") return sum - cents;
+          if (movement.movementType === "adjustment") return sum + cents;
+          return sum + cents;
+        }, 0);
+        if (balanceCents < fuelCashWithdrawalTotal!) throw new Error("CASH_INSUFFICIENT");
+        await tx.insert(cashMovements).values({
+          id: randomUUID(), cashAccountId: account.id, sessionId: session.id,
+          movementType: "fuel_withdrawal", paymentMethod: "cash",
+          amount: (fuelCashWithdrawalTotal! / 100).toFixed(2),
+          description: "Abastecimento retirado do caixa da rota",
+          referenceId: dispatchId, createdBy: user.id,
+        });
+      }
       await tx.insert(dailyClosings).values(values);
       const reviews = [
         { size: "small" as const, quantity: smallReturned!, condition: "other" as const },
@@ -120,7 +144,10 @@ export async function POST(request: NextRequest) {
       });
     });
     return NextResponse.json({ closing: values }, { status: 201 });
-  } catch {
+  } catch (error) {
+    if (error instanceof Error && error.message === "CASH_ACCOUNT_MISSING") return NextResponse.json({ error: "Este motorista ainda não possui caixa individual cadastrado. Solicite à administração regularizar o caixa." }, { status: 409 });
+    if (error instanceof Error && error.message === "CASH_SESSION_CLOSED") return NextResponse.json({ error: "Não existe uma sessão de caixa aberta para registrar o abastecimento. Solicite a abertura à administração ou informe zero se não houve retirada." }, { status: 409 });
+    if (error instanceof Error && error.message === "CASH_INSUFFICIENT") return NextResponse.json({ error: "Saldo insuficiente no caixa da rota para registrar esse abastecimento." }, { status: 400 });
     return NextResponse.json({ error: "Não foi possível enviar a prestação de contas." }, { status: 500 });
   }
 }
