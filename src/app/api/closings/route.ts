@@ -9,7 +9,7 @@ export const runtime = "nodejs";
 
 function money(value: unknown): number | null {
   const raw = typeof value === "number" ? String(value) : typeof value === "string" ? value.trim() : "";
-  if (!/^\\d+(?:\\.\\d{1,2})?$/.test(raw)) return null;
+  if (!/^\d+(?:\.\d{1,2})?$/.test(raw)) return null;
   const [whole, fraction = ""] = raw.split(".");
   const cents = Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
   return Number.isSafeInteger(cents) ? cents : null;
