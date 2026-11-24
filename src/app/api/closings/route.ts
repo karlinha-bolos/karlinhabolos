@@ -60,7 +60,7 @@ export async function PATCH(request: NextRequest) {
       smallExchanged: se!, largeExchanged: le!, smallReturned: sr!, largeReturned: lr!,
       pixReceived: (pix! / 100).toFixed(2), invoicedSales: (invoiced! / 100).toFixed(2),
       invoicedSaleCount: invoices!, grossSalesTotal: (gross! / 100).toFixed(2),
-      discrepancyReason: reason || null, returnCondition: condition || null,
+      discrepancyReason: reason || closing.discrepancyReason, returnCondition: condition || null,
       submittedAt: new Date(), reviewedBy: null, reviewedAt: null, status: "submitted" as const,
     };
     await db.transaction(async tx => {
