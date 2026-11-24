@@ -20,7 +20,7 @@ const brl = (value: string | number) => Number(value || 0).toLocaleString("pt-BR
 const date = (value: string) => new Date(value).toLocaleDateString("pt-BR", { timeZone: "UTC" });
 
 export default function ClosingsReview() {
-  const [items, setItems] = useState<Closing[]>([]);\n  const [returns, setReturns] = useState<ReturnReview[]>([]);\n  const [batches, setBatches] = useState<Batch[]>([]);\n  const [selectedBatches, setSelectedBatches] = useState<Record<string, string>>({});
+  const [items, setItems] = useState<Closing[]>([]);\n  const [returns, setReturns] = useState<ReturnReview[]>([]);\n  const [batches, setBatches] = useState<Batch[]>([]);\n  const [selectedBatches, setSelectedBatches] = useState<Record<string, string>>({});\n  const [selectedConditions, setSelectedConditions] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
@@ -70,7 +70,7 @@ export default function ClosingsReview() {
     try {
       const response = await fetch("/api/returns/review", {
         method: "PATCH", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: item.id, disposition, originalBatchId, reviewNotes }),
+        body: JSON.stringify({ id: item.id, disposition, condition: selectedConditions[item.id] || item.condition, originalBatchId, reviewNotes }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Não foi possível analisar a devolução.");
@@ -98,10 +98,10 @@ export default function ClosingsReview() {
                 <option value="">Selecione o lote original (obrigatório para reintegrar)</option>
                 {batches.filter(batch => batch.size === item.size).map(batch => <option key={batch.id} value={batch.id}>{batch.batchCode} · vence {date(batch.expiresAt)}</option>)}
               </select>
-              <button disabled={busy === item.id || item.condition !== "good"} onClick={() => void decideReturn(item, "approved_for_stock")} className="rounded-xl bg-[#9f3f68] px-4 py-2.5 text-sm font-bold text-white disabled:opacity-40">Reintegrar</button>
+              <button disabled={busy === item.id || (selectedConditions[item.id] || item.condition) !== "good"} onClick={() => void decideReturn(item, "approved_for_stock")} className="rounded-xl bg-[#9f3f68] px-4 py-2.5 text-sm font-bold text-white disabled:opacity-40">Reintegrar</button>
               <button disabled={busy === item.id} onClick={() => void decideReturn(item, "discarded")} className="rounded-xl border border-amber-200 px-4 py-2.5 text-sm font-bold text-amber-800 disabled:opacity-40">Descartar</button>
             </div>}
-            {item.condition !== "good" && item.disposition === "pending" && <p className="mt-2 text-xs text-amber-700">Reintegração bloqueada: a condição informada não está classificada como boa.</p>}
+            {(selectedConditions[item.id] || item.condition) !== "good" && item.disposition === "pending" && <p className="mt-2 text-xs text-amber-700">Reintegração bloqueada até a administração classificar como em boas condições.</p>}
           </article>)}</div>}
       </section>
       {loading ? <p className="rounded-2xl bg-white p-10 text-center text-sm text-[#968a95]">Carregando fechamentos...</p> :
