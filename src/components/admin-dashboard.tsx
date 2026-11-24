@@ -40,8 +40,8 @@ export default function AdminDashboard() {
   const [search, setSearch] = useState("");
 
   const choose = (item: string) => {
-    if (item === "Clientes" || item === "Produtos e sabores" || item === "Motoristas e veículos" || item === "Distribuição" || item === "Fechamento diário" || item === "Caixas" || item === "Ingredientes") {
-      router.push(item === "Clientes" ? "/clientes" : item === "Produtos e sabores" ? "/produtos" : item === "Motoristas e veículos" ? "/motoristas" : item === "Distribuição" ? "/distribuicao" : item === "Fechamento diário" ? "/fechamentos" : item === "Ingredientes" ? "/ingredientes" : "/caixas");
+    if (item === "Clientes" || item === "Produtos e sabores" || item === "Motoristas e veículos" || item === "Distribuição" || item === "Fechamento diário" || item === "Caixas" || item === "Ingredientes" || item === "Produção") {
+      router.push(item === "Clientes" ? "/clientes" : item === "Produtos e sabores" ? "/produtos" : item === "Motoristas e veículos" ? "/motoristas" : item === "Distribuição" ? "/distribuicao" : item === "Fechamento diário" ? "/fechamentos" : item === "Ingredientes" ? "/ingredientes" : item === "Produção" ? "/producao" : "/caixas");
       setMobileOpen(false);
       return;
     }
