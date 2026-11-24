@@ -51,9 +51,10 @@ export async function PATCH(request: NextRequest) {
     const body = await request.json();
     const id = typeof body.id === "string" ? body.id : "";
     const disposition = body.disposition === "approved_for_stock" || body.disposition === "discarded" ? body.disposition : null;
+    const condition = ["good", "damaged", "expired", "other"].includes(body.condition) ? body.condition as "good" | "damaged" | "expired" | "other" : null;
     const originalBatchId = typeof body.originalBatchId === "string" ? body.originalBatchId.trim() : "";
     const reviewNotes = typeof body.reviewNotes === "string" ? body.reviewNotes.trim() : "";
-    if (!id || !disposition) return NextResponse.json({ error: "Informe a devolução e a decisão." }, { status: 400 });
+    if (!id || !disposition || !condition) return NextResponse.json({ error: "Informe a devolução, a condição conferida e a decisão." }, { status: 400 });
 
     const db = getDb();
     const [review] = await db.select().from(returnReviews).where(eq(returnReviews.id, id)).limit(1);
@@ -62,7 +63,7 @@ export async function PATCH(request: NextRequest) {
 
     let batch: { id: string } | undefined;
     if (disposition === "approved_for_stock") {
-      if (review.condition !== "good" || !originalBatchId) {
+      if (condition !== "good" || !originalBatchId) {
         return NextResponse.json({ error: "Somente bolos em boas condições podem voltar ao estoque. Selecione o lote original para validar a validade." }, { status: 400 });
       }
       const [found] = await db.select({ id: productionBatches.id, size: productionBatches.size, expiresAt: productionBatches.expiresAt, status: productionBatches.status })
@@ -104,7 +105,7 @@ export async function PATCH(request: NextRequest) {
       await tx.insert(auditLogs).values({
         id: randomUUID(), userId: user.id, action: disposition, entity: "return_review",
         entityId: id, before: { disposition: review.disposition, originalBatchId: review.originalBatchId },
-        after: { disposition, originalBatchId: batch?.id ?? null, quantity: review.quantity, size: review.size },
+        after: { disposition, condition, originalBatchId: batch?.id ?? null, quantity: review.quantity, size: review.size },
         reason: reviewNotes || (disposition === "discarded" ? "Devolução descartada" : "Devolução reintegrada ao estoque"),
       });
     });
