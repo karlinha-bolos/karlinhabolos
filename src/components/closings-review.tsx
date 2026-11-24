@@ -12,7 +12,7 @@ type Batch = { id: string; batchCode: string; size: "small" | "large"; expiresAt
 type Closing = {
   id: string; driverName: string; dispatchDate: string; smallQuantity: number; largeQuantity: number;
   smallExchanged: number; largeExchanged: number; smallReturned: number; largeReturned: number;
-  cashReceived: string; pixReceived: string; invoicedSales: string; grossSalesTotal: string;
+  cashReceived: string; pixReceived: string; invoicedSales: string; invoicedSaleCount: number; grossSalesTotal: string;
   fuelCashWithdrawalTotal: string; returnCondition: string | null; discrepancyReason: string | null;
   status: string; submittedAt: string | null;
 };
@@ -134,7 +134,7 @@ export default function ClosingsReview() {
             <div className="rounded-xl bg-[#faf8fa] p-3"><p className="text-[11px] text-[#968a95]">Total vendido</p><p className="mt-1 font-extrabold">{brl(item.grossSalesTotal)}</p></div>
             <div className="rounded-xl bg-[#faf8fa] p-3"><p className="text-[11px] text-[#968a95]">Dinheiro</p><p className="mt-1 font-extrabold">{brl(item.cashReceived)}</p></div>
             <div className="rounded-xl bg-[#faf8fa] p-3"><p className="text-[11px] text-[#968a95]">Pix</p><p className="mt-1 font-extrabold">{brl(item.pixReceived)}</p></div>
-            <div className="rounded-xl bg-[#faf8fa] p-3"><p className="text-[11px] text-[#968a95]">Faturado</p><p className="mt-1 font-extrabold">{brl(item.invoicedSales)}</p></div>
+            <div className="rounded-xl bg-[#faf8fa] p-3"><p className="text-[11px] text-[#968a95]">Faturado</p><p className="mt-1 font-extrabold">{brl(item.invoicedSales)}</p><p className="mt-1 text-[11px] text-[#968a95]">{item.invoicedSaleCount} nota(s)</p></div>
           </div>
           <div className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
             <div><p className="font-semibold">Trocas</p><p className="text-[#766b75]">{item.smallExchanged} pequenos · {item.largeExchanged} grandes <span className="text-xs text-[#a296a1]">(perdas)</span></p></div>
