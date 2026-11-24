@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { desc, eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { getDb } from "@/db";
-import { auditLogs, drivers, users, vehicles } from "@/db/schema";
+import { auditLogs, cashAccounts, drivers, users, vehicles } from "@/db/schema";
 import { getAuthenticatedUser, hashPassword } from "@/lib/auth";
 
 export const runtime = "nodejs";
@@ -62,6 +62,7 @@ export async function POST(request: NextRequest) {
       await tx.insert(users).values({ id: userId, cpf, name, passwordHash, role: "driver" });
       if (vehicleId && !((await tx.select({ id: vehicles.id }).from(vehicles).where(eq(vehicles.id, vehicleId)).limit(1))[0])) await tx.insert(vehicles).values({ id: vehicleId, plate, model });
       await tx.insert(drivers).values({ id: driverId, userId, vehicleId, fuelWithdrawalLimit: "100.00" });
+      await tx.insert(cashAccounts).values({ id: randomUUID(), name: `Caixa - ${name}`, accountType: "driver", driverId });
       await tx.insert(auditLogs).values({
         id: randomUUID(), userId: admin.id, action: "create", entity: "driver",
         entityId: driverId, before: null, after: { name, cpf, plate: plate || null, model: model || null },
