@@ -62,6 +62,8 @@ export async function POST(request: NextRequest) {
         .innerJoin(users, eq(drivers.userId, users.id)).where(eq(drivers.active, true));
       let created = 0;
       await db.transaction(async tx => {
+        const [factory] = await tx.select({ id: cashAccounts.id }).from(cashAccounts).where(eq(cashAccounts.accountType, "factory")).limit(1);
+        if (!factory) { await tx.insert(cashAccounts).values({ id: randomUUID(), name: "Caixa da fábrica", accountType: "factory" }); created++; }
         for (const driver of activeDrivers) {
           const [existing] = await tx.select({ id: cashAccounts.id }).from(cashAccounts)
             .where(and(eq(cashAccounts.driverId, driver.id), eq(cashAccounts.accountType, "driver"))).limit(1);
