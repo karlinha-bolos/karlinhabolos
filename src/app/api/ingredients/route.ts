@@ -14,7 +14,7 @@ const units = ["g", "kg", "ml", "l", "unit"] as const;
 const movementTypes = ["purchase", "production_use", "adjustment", "loss"] as const;
 function decimal(value: unknown): number | null {
   const raw = typeof value === "number" ? String(value) : typeof value === "string" ? value.trim().replace(",", ".") : "";
-  if (!/^\d+(?:\\.\d{1,3})?$/.test(raw)) return null;
+  if (!/^\d+(?:\.\d{1,3})?$/.test(raw)) return null;
   const parsed = Number(raw);
   return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
 }
