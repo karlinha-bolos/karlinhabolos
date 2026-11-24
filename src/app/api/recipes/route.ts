@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { getDb } from "@/db";
 import { auditLogs, flavors, ingredientMovements, ingredients, recipeIngredients, recipes } from "@/db/schema";
@@ -73,6 +73,8 @@ export async function POST(request: NextRequest) {
     }
     const db = getDb();
     const [flavor] = await db.select({ id: flavors.id }).from(flavors).where(eq(flavors.id, flavorId)).limit(1);
+    const existingRecipe = await db.select({ id: recipes.id }).from(recipes).where(and(eq(recipes.flavorId, flavorId), eq(recipes.size, size), eq(recipes.active, true))).limit(1);
+    if (existingRecipe.length) return NextResponse.json({ error: "Já existe uma ficha técnica ativa para este sabor e tamanho. Desative a anterior antes de cadastrar outra." }, { status: 409 });
     if (!flavor) return NextResponse.json({ error: "Sabor não encontrado." }, { status: 404 });
     const available = await db.select({ id: ingredients.id }).from(ingredients).where(eq(ingredients.active, true));
     const availableIds = new Set(available.map(item => item.id));
