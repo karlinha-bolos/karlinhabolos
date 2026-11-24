@@ -11,10 +11,10 @@ async function manager() {
   return user && user.role !== "driver" ? user : null;
 }
 const units = ["g", "kg", "ml", "l", "unit"] as const;
-const movementTypes = ["purchase", "adjustment", "loss"] as const;
+const movementTypes = ["purchase", "production_use", "adjustment", "loss"] as const;
 function decimal(value: unknown): number | null {
   const raw = typeof value === "number" ? String(value) : typeof value === "string" ? value.trim().replace(",", ".") : "";
-  if (!/^\\d+(?:\\.\\d{1,3})?$/.test(raw)) return null;
+  if (!/^\d+(?:\\.\d{1,3})?$/.test(raw)) return null;
   const parsed = Number(raw);
   return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
 }
@@ -81,12 +81,12 @@ export async function POST(request: NextRequest) {
       const movements = await db.select({ movementType: ingredientMovements.movementType, quantity: ingredientMovements.quantity })
         .from(ingredientMovements).where(eq(ingredientMovements.ingredientId, ingredientId));
       const current = movements.reduce((sum, item) => sum + (item.movementType === "purchase" || item.movementType === "adjustment" ? Number(item.quantity) : -Number(item.quantity)), 0);
-      if (movementType === "loss" && quantity > current) return NextResponse.json({ error: "A perda não pode ser maior que o estoque disponível." }, { status: 409 });
-      if (movementType === "adjustment" && !notes) return NextResponse.json({ error: "Informe o motivo do ajuste de estoque." }, { status: 400 });
+      if ((movementType === "loss" || movementType === "production_use") && quantity > current) return NextResponse.json({ error: "A perda não pode ser maior que o estoque disponível." }, { status: 409 });
+      if ((movementType === "adjustment" || movementType === "production_use") && !notes) return NextResponse.json({ error: "Informe o motivo do ajuste de estoque." }, { status: 400 });
       const id = randomUUID();
       await db.transaction(async tx => {
         await tx.insert(ingredientMovements).values({ id, ingredientId, movementType, quantity: quantity.toFixed(3), unitCost: unitCost === null ? null : unitCost.toFixed(4), notes: notes || null, createdBy: user.id });
-        await tx.insert(auditLogs).values({ id: randomUUID(), userId: user.id, action: "create", entity: "ingredient_movement", entityId: id, before: { currentStock: current }, after: { ingredientId, movementType, quantity, unitCost, notes, currentStock: current + (movementType === "loss" ? -quantity : quantity) }, reason: "Movimentação de estoque de ingrediente" });
+        await tx.insert(auditLogs).values({ id: randomUUID(), userId: user.id, action: "create", entity: "ingredient_movement", entityId: id, before: { currentStock: current }, after: { ingredientId, movementType, quantity, unitCost, notes, currentStock: current + (movementType === "loss" || movementType === "production_use" ? -quantity : quantity) }, reason: "Movimentação de estoque de ingrediente" });
       });
       return NextResponse.json({ success: true, currentStock: Number((current + (movementType === "loss" ? -quantity : quantity)).toFixed(3)) }, { status: 201 });
     }
