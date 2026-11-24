@@ -6,7 +6,7 @@ import { auditLogs, cakeStockMovements, flavors, productionBatches } from "@/db/
 import { getAuthenticatedUser } from "@/lib/auth";
 export const runtime = "nodejs";
 async function manager(){const user=await getAuthenticatedUser();return user&&user.role!=="driver"?user:null;}
-function money(value:unknown):number|null{const raw=typeof value==="number"?String(value):typeof value==="string"?value.trim().replace(",","."):"";if(!/^\\d+(?:\\.\\d{1,2})?$/.test(raw))return null;const n=Number(raw);return Number.isFinite(n)&&n>=0?n:null;}
+function money(value:unknown):number|null{const raw=typeof value==="number"?String(value):typeof value==="string"?value.trim().replace(",","."):"";if(!/^\d+(?:\.\d{1,2})?$/.test(raw))return null;const n=Number(raw);return Number.isFinite(n)&&n>=0?n:null;}
 export async function GET(){
  try{
   if(!await manager())return NextResponse.json({error:"Acesso não autorizado."},{status:401});
