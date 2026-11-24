@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { and, eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { getDb } from "@/db";
-import { auditLogs, dailyClosings, dailyDispatches, drivers } from "@/db/schema";
+import { auditLogs, dailyClosings, dailyDispatches, drivers, returnReviews } from "@/db/schema";
 import { getAuthenticatedUser } from "@/lib/auth";
 
 export const runtime = "nodejs";
@@ -94,6 +94,21 @@ export async function POST(request: NextRequest) {
     };
     await db.transaction(async tx => {
       await tx.insert(dailyClosings).values(values);
+      const reviews = [
+        { size: "small" as const, quantity: smallReturned!, condition: "other" as const },
+        { size: "large" as const, quantity: largeReturned!, condition: "other" as const },
+      ].filter(item => item.quantity > 0);
+      if (reviews.length) {
+        await tx.insert(returnReviews).values(reviews.map(item => ({
+          id: randomUUID(),
+          closingId,
+          size: item.size,
+          quantity: item.quantity,
+          condition: item.condition,
+          driverNotes: returnCondition,
+          disposition: "pending" as const,
+        })));
+      }
       await tx.update(dailyDispatches).set({ status: "returned" }).where(eq(dailyDispatches.id, dispatchId));
       await tx.insert(auditLogs).values({
         id: randomUUID(), userId: user.id, action: "submit", entity: "daily_closing",
