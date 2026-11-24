@@ -53,7 +53,7 @@ export default function CashManager() {
     <div className="mx-auto max-w-5xl">
       <header className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div><p className="text-xs font-semibold uppercase tracking-wider text-[#a296a1]">Financeiro</p><h1 className="mt-1 text-2xl font-extrabold">Caixas</h1><p className="mt-1 text-sm text-[#968a95]">Abertura, movimentações e fechamento dos caixas da fábrica e dos motoristas.</p></div>
-        <button onClick={() => void load()} className="flex items-center gap-2 rounded-xl border border-[#eee8ed] bg-white px-4 py-2.5 text-sm font-semibold"><RefreshCw size={16}/> Atualizar</button>
+        <div className="flex flex-wrap gap-2"><button disabled={busy} onClick={() => void act({ action: "ensure_accounts" })} className="rounded-xl border border-[#eee8ed] bg-white px-4 py-2.5 text-sm font-semibold disabled:opacity-50">Regularizar caixas</button><button onClick={() => void load()} className="flex items-center gap-2 rounded-xl border border-[#eee8ed] bg-white px-4 py-2.5 text-sm font-semibold"><RefreshCw size={16}/> Atualizar</button></div>
       </header>
       {error && <p className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
       {notice && <p className="mb-4 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}
