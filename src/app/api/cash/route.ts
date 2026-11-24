@@ -38,12 +38,16 @@ export async function GET() {
         .where(and(eq(cashSessions.cashAccountId, account.id), eq(cashSessions.status, "open")))
         .orderBy(desc(cashSessions.openedAt)).limit(1);
       let currentBalance = 0;
+      let recentMovements: { id: string; movementType: string; amount: string; description: string; createdAt: Date }[] = [];
       if (session) {
-        const movements = await db.select({ movementType: cashMovements.movementType, amount: cashMovements.amount })
-          .from(cashMovements).where(eq(cashMovements.sessionId, session.id));
+        const movements = await db.select({
+          id: cashMovements.id, movementType: cashMovements.movementType, amount: cashMovements.amount,
+          description: cashMovements.description, createdAt: cashMovements.createdAt,
+        }).from(cashMovements).where(eq(cashMovements.sessionId, session.id)).orderBy(desc(cashMovements.createdAt)).limit(30);
         currentBalance = balance(session.openingBalance, movements) / 100;
+        recentMovements = movements;
       }
-      result.push({ ...account, session: session ? { id: session.id, openedAt: session.openedAt, openingBalance: session.openingBalance } : null, currentBalance });
+      result.push({ ...account, session: session ? { id: session.id, openedAt: session.openedAt, openingBalance: session.openingBalance } : null, currentBalance, recentMovements });
     }
     return NextResponse.json({ accounts: result }, { headers: { "Cache-Control": "no-store" } });
   } catch {
