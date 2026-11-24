@@ -111,7 +111,10 @@ export async function POST(request: NextRequest) {
       });
     });
     return NextResponse.json({ dispatch: { ...values, driverName: driver.name } }, { status: 201 });
-  } catch {
+  } catch (error) {
+    if (error instanceof Error && error.message === "STOCK_INSUFFICIENT") {
+      return NextResponse.json({ error: "Estoque insuficiente para essa distribuição. Confira o estoque disponível por tamanho." }, { status: 409 });
+    }
     return NextResponse.json({ error: "Não foi possível registrar a distribuição." }, { status: 500 });
   }
 }
