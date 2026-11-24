@@ -19,7 +19,8 @@ type FormState = {
   grossSalesTotal: string;
   cashReceived: string;
   pixReceived: string;
-  invoicedSales: string;\n  invoicedSaleCount: string;
+  invoicedSales: string;
+  invoicedSaleCount: string;
   fuelCashWithdrawalTotal: string;
   smallExchanged: string;
   largeExchanged: string;
@@ -136,7 +137,8 @@ export default function DriverHome({ name }: { name: string }) {
                 <Field label="Total vendido (R$)" value={form.grossSalesTotal} onChange={v => update("grossSalesTotal", v)} />
                 <Field label="Dinheiro recebido (R$)" value={form.cashReceived} onChange={v => update("cashReceived", v)} />
                 <Field label="Pix recebido (R$)" value={form.pixReceived} onChange={v => update("pixReceived", v)} />
-                <Field label="Vendas faturadas (R$)" value={form.invoicedSales} onChange={v => update("invoicedSales", v)} />\n                <Field label="Quantidade de notas faturadas" value={form.invoicedSaleCount} step="1" onChange={v => update("invoicedSaleCount", v)} />
+                <Field label="Vendas faturadas (R$)" value={form.invoicedSales} onChange={v => update("invoicedSales", v)} />
+                <Field label="Quantidade de notas faturadas" value={form.invoicedSaleCount} step="1" onChange={v => update("invoicedSaleCount", v)} />
               </div>
               <div className="mt-3 rounded-xl bg-[#faf8fa] p-3 text-sm"><div className="flex justify-between"><span className="text-[#817681]">Dinheiro + Pix + faturado</span><strong>{money(String(received))}</strong></div>{difference && <p className="mt-2 text-xs text-amber-700">A soma dos recebimentos é diferente do total vendido. Informe o motivo abaixo.</p>}</div>
             </section>
