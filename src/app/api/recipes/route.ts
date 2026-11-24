@@ -90,3 +90,25 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Não foi possível salvar a ficha técnica." }, { status: 500 });
   }
 }
+
+export async function PATCH(request: NextRequest) {
+  try {
+    const user = await manager();
+    if (!user) return NextResponse.json({ error: "Acesso não autorizado." }, { status: 401 });
+    const body = await request.json();
+    const recipeId = typeof body.recipeId === "string" ? body.recipeId : "";
+    if (!recipeId || body.action !== "deactivate") return NextResponse.json({ error: "Ação inválida." }, { status: 400 });
+    const db = getDb();
+    const [recipe] = await db.select().from(recipes).where(eq(recipes.id, recipeId)).limit(1);
+    if (!recipe) return NextResponse.json({ error: "Ficha técnica não encontrada." }, { status: 404 });
+    if (!recipe.active) return NextResponse.json({ success: true });
+    await db.transaction(async tx => {
+      await tx.update(recipes).set({ active: false }).where(eq(recipes.id, recipeId));
+      await tx.insert(auditLogs).values({ id: randomUUID(), userId: user.id, action: "deactivate", entity: "recipe", entityId: recipeId,
+        before: { active: true }, after: { active: false }, reason: "Desativação de ficha técnica" });
+    });
+    return NextResponse.json({ success: true });
+  } catch {
+    return NextResponse.json({ error: "Não foi possível desativar a ficha técnica." }, { status: 500 });
+  }
+}
