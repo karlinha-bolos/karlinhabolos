@@ -20,7 +20,11 @@ const brl = (value: string | number) => Number(value || 0).toLocaleString("pt-BR
 const date = (value: string) => new Date(value).toLocaleDateString("pt-BR", { timeZone: "UTC" });
 
 export default function ClosingsReview() {
-  const [items, setItems] = useState<Closing[]>([]);\n  const [returns, setReturns] = useState<ReturnReview[]>([]);\n  const [batches, setBatches] = useState<Batch[]>([]);\n  const [selectedBatches, setSelectedBatches] = useState<Record<string, string>>({});\n  const [selectedConditions, setSelectedConditions] = useState<Record<string, string>>({});
+  const [items, setItems] = useState<Closing[]>([]);
+  const [returns, setReturns] = useState<ReturnReview[]>([]);
+  const [batches, setBatches] = useState<Batch[]>([]);
+  const [selectedBatches, setSelectedBatches] = useState<Record<string, string>>({});
+  const [selectedConditions, setSelectedConditions] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
@@ -29,10 +33,22 @@ export default function ClosingsReview() {
   async function load() {
     setLoading(true); setError("");
     try {
-      const response = await fetch("/api/closings/review", { cache: "no-store" });
+      const [response, returnsResponse] = await Promise.all([
+        fetch("/api/closings/review", { cache: "no-store" }),
+        fetch("/api/returns/review", { cache: "no-store" }),
+      ]);
       const data = await response.json();
+      const returnData = await returnsResponse.json();
       if (!response.ok) throw new Error(data.error || "Falha ao carregar fechamentos.");
+      if (!returnsResponse.ok) throw new Error(returnData.error || "Falha ao carregar devoluções.");
       setItems(data.closings || []);
+      setReturns(returnData.returns || []);
+      setBatches(returnData.batches || []);
+      setSelectedBatches(current => {
+        const next = { ...current };
+        for (const item of returnData.returns || []) if (item.originalBatchId) next[item.id] = item.originalBatchId;
+        return next;
+      });
     } catch (e) { setError(e instanceof Error ? e.message : "Falha ao carregar fechamentos."); }
     finally { setLoading(false); }
   }
@@ -94,6 +110,9 @@ export default function ClosingsReview() {
           <div className="space-y-3">{returns.map(item => <article key={item.id} className="rounded-xl border border-[#f0eaf0] p-4">
             <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-bold">{item.driverName} · {item.size === "small" ? "Pequenos" : "Grandes"}: {item.quantity}</p><p className="mt-1 text-xs text-[#968a95]">Condição relatada: {item.driverNotes || "Não informada"}</p></div><span className="text-xs font-bold text-[#766b75]">{item.disposition === "pending" ? "Aguardando conferência" : item.disposition === "discarded" ? "Descartado" : "Reintegrado ao estoque"}</span></div>
             {item.disposition === "pending" && <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+              <select value={selectedConditions[item.id] || item.condition} onChange={event => setSelectedConditions(current => ({ ...current, [item.id]: event.target.value }))} className="rounded-xl border border-[#e9dfe6] bg-white px-3 py-2.5 text-sm">
+                <option value="good">Em boas condições</option><option value="damaged">Danificado</option><option value="expired">Vencido</option><option value="other">Outra condição</option>
+              </select>
               <select value={selectedBatches[item.id] || ""} onChange={event => setSelectedBatches(current => ({ ...current, [item.id]: event.target.value }))} className="min-w-0 flex-1 rounded-xl border border-[#e9dfe6] bg-white px-3 py-2.5 text-sm">
                 <option value="">Selecione o lote original (obrigatório para reintegrar)</option>
                 {batches.filter(batch => batch.size === item.size).map(batch => <option key={batch.id} value={batch.id}>{batch.batchCode} · vence {date(batch.expiresAt)}</option>)}
