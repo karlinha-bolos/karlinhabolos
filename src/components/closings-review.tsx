@@ -3,6 +3,12 @@
 import { useEffect, useState } from "react";
 import { ClipboardCheck, RefreshCw, CheckCircle2, AlertCircle } from "lucide-react";
 
+type ReturnReview = {
+  id: string; closingId: string; size: "small" | "large"; quantity: number;
+  condition: string; driverNotes: string | null; disposition: string;
+  driverName: string; dispatchDate: string | null; originalBatchId: string | null;
+};
+type Batch = { id: string; batchCode: string; size: "small" | "large"; expiresAt: string };
 type Closing = {
   id: string; driverName: string; dispatchDate: string; smallQuantity: number; largeQuantity: number;
   smallExchanged: number; largeExchanged: number; smallReturned: number; largeReturned: number;
@@ -14,7 +20,7 @@ const brl = (value: string | number) => Number(value || 0).toLocaleString("pt-BR
 const date = (value: string) => new Date(value).toLocaleDateString("pt-BR", { timeZone: "UTC" });
 
 export default function ClosingsReview() {
-  const [items, setItems] = useState<Closing[]>([]);
+  const [items, setItems] = useState<Closing[]>([]);\n  const [returns, setReturns] = useState<ReturnReview[]>([]);\n  const [batches, setBatches] = useState<Batch[]>([]);\n  const [selectedBatches, setSelectedBatches] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
@@ -52,6 +58,28 @@ export default function ClosingsReview() {
     finally { setBusy(""); }
   }
 
+  async function decideReturn(item: ReturnReview, disposition: "approved_for_stock" | "discarded") {
+    const originalBatchId = disposition === "approved_for_stock" ? selectedBatches[item.id] || "" : "";
+    if (disposition === "approved_for_stock" && !originalBatchId) {
+      setError("Selecione o lote original para validar a validade antes de reintegrar.");
+      return;
+    }
+    const reviewNotes = window.prompt(disposition === "discarded" ? "Motivo do descarte (opcional):" : "Observação da conferência (opcional):") || "";
+    if (!window.confirm(disposition === "discarded" ? "Confirmar descarte desta devolução?" : "Confirmar reintegração ao estoque com a validade original do lote?")) return;
+    setBusy(item.id); setError(""); setNotice("");
+    try {
+      const response = await fetch("/api/returns/review", {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: item.id, disposition, originalBatchId, reviewNotes }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Não foi possível analisar a devolução.");
+      setNotice(disposition === "discarded" ? "Devolução registrada como descarte." : "Devolução aprovada e registrada no estoque.");
+      await load();
+    } catch (e) { setError(e instanceof Error ? e.message : "Falha ao analisar devolução."); }
+    finally { setBusy(""); }
+  }
+
   return <main className="min-h-screen bg-[#f8f7f8] p-5 text-[#29232b] md:p-8">
     <div className="mx-auto max-w-5xl">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
@@ -60,6 +88,22 @@ export default function ClosingsReview() {
       </div>
       {error && <div className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</div>}
       {notice && <div className="mb-4 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</div>}
+      <section className="mb-7 rounded-2xl border border-[#eee8ed] bg-white p-5 shadow-sm">
+        <div className="mb-4 flex items-center justify-between gap-3"><div><h2 className="text-lg font-extrabold">Conferência de devoluções</h2><p className="mt-1 text-sm text-[#968a95]">Cada tamanho é analisado separadamente. Só bolos bons e dentro da validade original podem voltar ao estoque.</p></div><span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-bold text-amber-800">{returns.filter(item => item.disposition === "pending").length} pendentes</span></div>
+        {returns.length === 0 ? <p className="rounded-xl bg-[#faf8fa] p-4 text-sm text-[#968a95]">As devoluções informadas nos fechamentos aparecerão aqui.</p> :
+          <div className="space-y-3">{returns.map(item => <article key={item.id} className="rounded-xl border border-[#f0eaf0] p-4">
+            <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-bold">{item.driverName} · {item.size === "small" ? "Pequenos" : "Grandes"}: {item.quantity}</p><p className="mt-1 text-xs text-[#968a95]">Condição relatada: {item.driverNotes || "Não informada"}</p></div><span className="text-xs font-bold text-[#766b75]">{item.disposition === "pending" ? "Aguardando conferência" : item.disposition === "discarded" ? "Descartado" : "Reintegrado ao estoque"}</span></div>
+            {item.disposition === "pending" && <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+              <select value={selectedBatches[item.id] || ""} onChange={event => setSelectedBatches(current => ({ ...current, [item.id]: event.target.value }))} className="min-w-0 flex-1 rounded-xl border border-[#e9dfe6] bg-white px-3 py-2.5 text-sm">
+                <option value="">Selecione o lote original (obrigatório para reintegrar)</option>
+                {batches.filter(batch => batch.size === item.size).map(batch => <option key={batch.id} value={batch.id}>{batch.batchCode} · vence {date(batch.expiresAt)}</option>)}
+              </select>
+              <button disabled={busy === item.id || item.condition !== "good"} onClick={() => void decideReturn(item, "approved_for_stock")} className="rounded-xl bg-[#9f3f68] px-4 py-2.5 text-sm font-bold text-white disabled:opacity-40">Reintegrar</button>
+              <button disabled={busy === item.id} onClick={() => void decideReturn(item, "discarded")} className="rounded-xl border border-amber-200 px-4 py-2.5 text-sm font-bold text-amber-800 disabled:opacity-40">Descartar</button>
+            </div>}
+            {item.condition !== "good" && item.disposition === "pending" && <p className="mt-2 text-xs text-amber-700">Reintegração bloqueada: a condição informada não está classificada como boa.</p>}
+          </article>)}</div>}
+      </section>
       {loading ? <p className="rounded-2xl bg-white p-10 text-center text-sm text-[#968a95]">Carregando fechamentos...</p> :
         items.length === 0 ? <div className="rounded-2xl border border-dashed border-[#e9dfe6] bg-white p-12 text-center"><ClipboardCheck size={30} className="mx-auto text-[#b8aab4]"/><p className="mt-3 font-bold">Nenhuma prestação de contas enviada</p><p className="mt-1 text-sm text-[#968a95]">Quando os motoristas encerrarem suas rotas, os registros aparecerão aqui.</p></div> :
         <div className="space-y-4">{items.map(item => <article key={item.id} className="rounded-2xl border border-[#eee8ed] bg-white p-5 shadow-sm">
