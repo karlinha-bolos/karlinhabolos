@@ -40,8 +40,8 @@ export default function AdminDashboard() {
   const [search, setSearch] = useState("");
 
   const choose = (item: string) => {
-    if (item === "Clientes" || item === "Produtos e sabores" || item === "Motoristas e veículos" || item === "Distribuição") {
-      router.push(item === "Clientes" ? "/clientes" : item === "Produtos e sabores" ? "/produtos" : item === "Motoristas e veículos" ? "/motoristas" : "/distribuicao");
+    if (item === "Clientes" || item === "Produtos e sabores" || item === "Motoristas e veículos" || item === "Distribuição" || item === "Fechamento diário") {
+      router.push(item === "Clientes" ? "/clientes" : item === "Produtos e sabores" ? "/produtos" : item === "Motoristas e veículos" ? "/motoristas" : item === "Distribuição" ? "/distribuicao" : "/fechamentos");
       setMobileOpen(false);
       return;
     }
