@@ -82,6 +82,7 @@ export async function PATCH(request: NextRequest) {
     await db.transaction(async tx => {
       await tx.update(returnReviews).set({
         disposition,
+        condition,
         originalBatchId: batch?.id ?? null,
         reviewedBy: user.id,
         reviewNotes: reviewNotes || null,
