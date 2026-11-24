@@ -13,6 +13,13 @@ type Dispatch = {
   fuelWithdrawalLimit?: string | number;
   plate: string | null;
   model?: string | null;
+  closingId?: string | null; closingStatus?: string | null; closingReviewNote?: string | null;
+  closingSmallExchanged?: number | null; closingLargeExchanged?: number | null;
+  closingSmallReturned?: number | null; closingLargeReturned?: number | null;
+  closingCashReceived?: string | number | null; closingPixReceived?: string | number | null;
+  closingInvoicedSales?: string | number | null; closingInvoicedSaleCount?: number | null;
+  closingGrossSalesTotal?: string | number | null; closingFuelCashWithdrawalTotal?: string | number | null;
+  closingReturnCondition?: string | null;
 };
 
 type FormState = {
@@ -62,14 +69,25 @@ export default function DriverHome({ name }: { name: string }) {
       const response = await fetch("/api/dispatches", { cache: "no-store" });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Não foi possível carregar sua carga.");
-      setDispatches(data.dispatches || []);
+      const items = data.dispatches || [];
+      setDispatches(items);
+      const correction = items.find((item: Dispatch) => item.closingStatus === "needs_correction");
+      if (correction) setForm({
+        grossSalesTotal: String(correction.closingGrossSalesTotal ?? "0"), cashReceived: String(correction.closingCashReceived ?? "0"),
+        pixReceived: String(correction.closingPixReceived ?? "0"), invoicedSales: String(correction.closingInvoicedSales ?? "0"),
+        invoicedSaleCount: String(correction.closingInvoicedSaleCount ?? 0), fuelCashWithdrawalTotal: String(correction.closingFuelCashWithdrawalTotal ?? "0"),
+        smallExchanged: String(correction.closingSmallExchanged ?? 0), largeExchanged: String(correction.closingLargeExchanged ?? 0),
+        smallReturned: String(correction.closingSmallReturned ?? 0), largeReturned: String(correction.closingLargeReturned ?? 0),
+        discrepancyReason: "", returnCondition: correction.closingReturnCondition ?? "",
+      });
     } catch (e) {
       setError(e instanceof Error ? e.message : "Falha ao carregar os dados.");
     } finally { setLoading(false); }
   }
 
   useEffect(() => { void load(); }, []);
-  const current = dispatches.find(item => item.status !== "returned" && item.status !== "closed") ?? dispatches[0];
+  const current = dispatches.find(item => item.closingStatus === "needs_correction") ?? dispatches.find(item => item.status !== "returned" && item.status !== "closed") ?? dispatches[0];
+  const correcting = current?.closingStatus === "needs_correction";
   const update = (key: keyof FormState, value: string) => setForm(old => ({ ...old, [key]: value }));
   const limit = Number(current?.fuelWithdrawalLimit ?? 100);
   const received = Number(form.cashReceived || 0) + Number(form.pixReceived || 0) + Number(form.invoicedSales || 0);
@@ -82,12 +100,12 @@ export default function DriverHome({ name }: { name: string }) {
     setSending(true); setError(""); setSuccess("");
     try {
       const response = await fetch("/api/closings", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...form, dispatchId: current.id }),
+        method: correcting ? "PATCH" : "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...form, dispatchId: current.id, closingId: current.closingId }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Não foi possível enviar a prestação de contas.");
-      setSuccess("Prestação de contas enviada para conferência da administração.");
+      setSuccess("Prestação de contas enviada novamente para conferência da administração.");
       setForm(initialForm);
       await load();
     } catch (e) {
@@ -117,7 +135,7 @@ export default function DriverHome({ name }: { name: string }) {
             error && !current ? <div className="mt-5 rounded-xl bg-red-50 p-4 text-sm text-red-700">{error}</div> :
             !current ? <div className="mt-5 rounded-2xl border border-dashed border-[#eadfe6] px-4 py-10 text-center"><Package className="mx-auto text-[#c3b3bd]" size={28}/><p className="mt-3 font-semibold">Nenhuma carga atribuída</p><p className="mt-1 text-sm text-[#9b8e98]">Quando a administração registrar sua distribuição, ela aparecerá aqui.</p></div> :
             <div className="mt-5">
-              <div className="flex items-center gap-2 text-xs text-[#948792]"><CalendarDays size={14}/>{formatDate(current.dispatchDate)}<span className="ml-auto rounded-full bg-[#fbedf2] px-3 py-1 font-semibold text-[#a8446d]">{current.status === "planned" ? "Planejada" : current.status === "returned" ? "Retornada" : current.status}</span></div>
+              <div className="flex items-center gap-2 text-xs text-[#948792]"><CalendarDays size={14}/>{formatDate(current.dispatchDate)}<span className="ml-auto rounded-full bg-[#fbedf2] px-3 py-1 font-semibold text-[#a8446d]">{correcting ? "Correção solicitada" : current.status === "planned" ? "Planejada" : current.status === "returned" ? "Retornada" : current.status}</span></div>
               <div className="mt-4 grid grid-cols-2 gap-3">
                 <div className="rounded-2xl bg-[#fcf7f9] p-5"><p className="text-xs font-medium text-[#948792]">Bolos pequenos</p><p className="mt-2 text-3xl font-extrabold">{current.smallQuantity}</p></div>
                 <div className="rounded-2xl bg-[#fcf7f9] p-5"><p className="text-xs font-medium text-[#948792]">Bolos grandes</p><p className="mt-2 text-3xl font-extrabold">{current.largeQuantity}</p></div>
@@ -127,9 +145,10 @@ export default function DriverHome({ name }: { name: string }) {
           }
         </section>
 
-        {current && current.status !== "returned" && current.status !== "closed" && (
+        {current && (correcting || (current.status !== "returned" && current.status !== "closed")) && (
           <form onSubmit={submitClosing} className="mt-5 space-y-5 rounded-3xl border border-[#eee5eb] bg-white p-5 shadow-sm">
-            <div className="flex items-center gap-3"><span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#fbedf2] text-[#a8446d]"><ClipboardCheck size={22}/></span><div><h2 className="font-bold">Prestação de contas</h2><p className="text-xs text-[#9b8e98]">Informe os totais do dia, sem detalhar cada venda.</p></div></div>
+            <div className="flex items-center gap-3"><span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#fbedf2] text-[#a8446d]"><ClipboardCheck size={22}/></span><div><h2 className="font-bold">{correcting ? "Corrigir prestação de contas" : "Prestação de contas"}</h2><p className="text-xs text-[#9b8e98]">Informe os totais do dia, sem detalhar cada venda.</p></div></div>
+            {correcting && <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"><strong>A administração solicitou uma correção.</strong><p className="mt-1 whitespace-pre-wrap">{current.closingReviewNote || "Revise os dados e envie novamente."}</p><p className="mt-2 text-xs">Dinheiro recebido e combustível permanecem bloqueados porque já foram lançados no caixa.</p></div>}
 
             <section>
               <h3 className="mb-3 text-sm font-bold">Vendas e recebimentos</h3>
@@ -163,7 +182,7 @@ export default function DriverHome({ name }: { name: string }) {
             {difference && <label className="block"><span className="mb-1.5 block text-xs font-semibold text-[#776b76]">Motivo da diferença</span><textarea required value={form.discrepancyReason} onChange={e => update("discrepancyReason", e.target.value)} rows={2} className="w-full rounded-xl border border-[#eadfe6] p-3 text-sm outline-none focus:border-[#b54c74]"/></label>}
             {error && <div className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</div>}
             {success && <div className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{success}</div>}
-            <button type="submit" disabled={sending} className="flex h-13 w-full items-center justify-center gap-2 rounded-xl bg-[#9f3f68] px-4 py-3 font-bold text-white shadow-sm transition hover:bg-[#873456] disabled:opacity-60"><Send size={17}/>{sending ? "Enviando..." : "Enviar prestação de contas"}</button>
+            <button type="submit" disabled={sending} className="flex h-13 w-full items-center justify-center gap-2 rounded-xl bg-[#9f3f68] px-4 py-3 font-bold text-white shadow-sm transition hover:bg-[#873456] disabled:opacity-60"><Send size={17}/>{sending ? "Enviando..." : correcting ? "Reenviar correção" : "Enviar prestação de contas"}</button>
           </form>
         )}
         <p className="mt-5 text-center text-xs text-[#a99da7]">Os dados exibidos são da sua própria distribuição.</p>
