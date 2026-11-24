@@ -7,6 +7,7 @@ type Account = {
   id: string; name: string; accountType: "factory" | "driver"; driverName: string | null;
   active: boolean; currentBalance: number;
   session: { id: string; openedAt: string; openingBalance: string } | null;
+  recentMovements: { id: string; movementType: string; amount: string; description: string; createdAt: string }[];
 };
 const brl = (value: number) => value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
@@ -80,6 +81,14 @@ export default function CashManager() {
               <button disabled={busy || !amount || !description.trim()} onClick={() => void act({ action: "movement", sessionId: current.session!.id, movementType: kind, amount, description })} className="flex items-center justify-center gap-2 rounded-xl bg-[#9f3f68] px-4 py-3 text-sm font-bold text-white disabled:opacity-50">{kind === "entry" ? <PlusCircle size={16}/> : <MinusCircle size={16}/>} Lançar</button>
             </div>
             <button disabled={busy} onClick={() => { if (window.confirm("Fechar esta sessão de caixa?")) void act({ action: "close_session", sessionId: current.session!.id }); }} className="mt-5 flex items-center gap-2 rounded-xl border border-[#eadfe6] px-4 py-3 text-sm font-bold text-[#766b75] disabled:opacity-50"><CheckCircle2 size={16}/> Fechar sessão</button>
+            <div className="mt-6 border-t border-[#f0eaf0] pt-5"><h3 className="mb-3 text-sm font-extrabold">Movimentações recentes</h3>
+              {current.recentMovements.length === 0 ? <p className="rounded-xl bg-[#faf8fa] p-4 text-sm text-[#968a95]">Nenhuma movimentação nesta sessão.</p> :
+                <div className="space-y-2">{current.recentMovements.map(item => {
+                  const negative = item.movementType === "expense" || item.movementType === "fuel_withdrawal";
+                  const label = item.movementType === "fuel_withdrawal" ? "Combustível" : item.movementType === "expense" ? "Despesa" : item.movementType === "entry" ? "Entrada" : item.movementType;
+                  return <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#faf8fa] px-4 py-3"><div><p className="text-sm font-semibold">{item.description}</p><p className="mt-1 text-[11px] text-[#968a95]">{label} · {new Date(item.createdAt).toLocaleString("pt-BR")}</p></div><strong className={negative ? "text-rose-700" : "text-emerald-700"}>{negative ? "−" : "+"}{brl(Number(item.amount))}</strong></div>;
+                })}</div>}
+            </div>
           </>}
         </section>}
       </>}
