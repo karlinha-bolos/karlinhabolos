@@ -19,6 +19,72 @@ function quantity(value: unknown): number | null {
   return Number.isInteger(parsed) && parsed >= 0 && parsed <= 10000 ? parsed : null;
 }
 
+
+export async function PATCH(request: NextRequest) {
+  try {
+    const user = await getAuthenticatedUser();
+    if (!user || user.role !== "driver") return NextResponse.json({ error: "Acesso não autorizado." }, { status: 401 });
+    const body = await request.json();
+    const closingId = typeof body.closingId === "string" ? body.closingId : "";
+    const gross = money(body.grossSalesTotal), cash = money(body.cashReceived), pix = money(body.pixReceived);
+    const invoiced = money(body.invoicedSales), invoices = quantity(body.invoicedSaleCount ?? 0);
+    const fuel = money(body.fuelCashWithdrawalTotal ?? 0);
+    const se = quantity(body.smallExchanged), le = quantity(body.largeExchanged);
+    const sr = quantity(body.smallReturned), lr = quantity(body.largeReturned);
+    const reason = typeof body.discrepancyReason === "string" ? body.discrepancyReason.trim() : "";
+    const condition = typeof body.returnCondition === "string" ? body.returnCondition.trim() : "";
+    if (!closingId || [gross,cash,pix,invoiced,invoices,fuel,se,le,sr,lr].some(v => v === null))
+      return NextResponse.json({ error: "Confira os valores e quantidades informados." }, { status: 400 });
+    if (Math.abs(gross! - cash! - pix! - invoiced!) > 0 && !reason)
+      return NextResponse.json({ error: "Informe o motivo da diferença entre vendas e recebimentos." }, { status: 400 });
+    if (sr! + lr! > 0 && !condition)
+      return NextResponse.json({ error: "Descreva a condição dos bolos que retornaram." }, { status: 400 });
+    const db = getDb();
+    const [driver] = await db.select({ id: drivers.id }).from(drivers)
+      .where(and(eq(drivers.userId, user.id), eq(drivers.active, true))).limit(1);
+    if (!driver) return NextResponse.json({ error: "Motorista não encontrado." }, { status: 404 });
+    const [closing] = await db.select().from(dailyClosings)
+      .where(and(eq(dailyClosings.id, closingId), eq(dailyClosings.driverId, driver.id))).limit(1);
+    if (!closing) return NextResponse.json({ error: "Fechamento não encontrado." }, { status: 404 });
+    if (closing.status !== "needs_correction")
+      return NextResponse.json({ error: "A administração não solicitou correção deste fechamento." }, { status: 409 });
+    // Valores que já movimentaram o caixa físico ficam imutáveis nesta correção,
+    // evitando duplicidade ou alteração retroativa de sessão financeira encerrada.
+    if (cash !== Math.round(Number(closing.cashReceived) * 100) || fuel !== Math.round(Number(closing.fuelCashWithdrawalTotal) * 100))
+      return NextResponse.json({ error: "Dinheiro recebido e abastecimento já registrados no caixa não podem ser alterados nesta correção. Solicite ajuste à administração." }, { status: 409 });
+    if (fuel! > 10000) return NextResponse.json({ error: "A retirada de combustível não pode ultrapassar R$ 100,00." }, { status: 400 });
+    const reviews = await db.select().from(returnReviews).where(eq(returnReviews.closingId, closingId));
+    if (reviews.some(item => item.disposition !== "pending"))
+      return NextResponse.json({ error: "A administração já decidiu sobre os retornos. As quantidades devolvidas não podem mais ser alteradas." }, { status: 409 });
+    const updated = {
+      smallExchanged: se!, largeExchanged: le!, smallReturned: sr!, largeReturned: lr!,
+      pixReceived: (pix! / 100).toFixed(2), invoicedSales: (invoiced! / 100).toFixed(2),
+      invoicedSaleCount: invoices!, grossSalesTotal: (gross! / 100).toFixed(2),
+      discrepancyReason: reason || null, returnCondition: condition || null,
+      submittedAt: new Date(), reviewedBy: null, reviewedAt: null, status: "submitted" as const,
+    };
+    await db.transaction(async tx => {
+      await tx.update(dailyClosings).set(updated).where(eq(dailyClosings.id, closingId));
+      for (const [size, qty, note] of [["small", sr!, condition], ["large", lr!, condition]] as const) {
+        const existing = reviews.find(item => item.size === size);
+        if (qty === 0 && existing) await tx.delete(returnReviews).where(eq(returnReviews.id, existing.id));
+        else if (qty > 0 && existing) await tx.update(returnReviews).set({ quantity: qty, driverNotes: note, condition: "other" }).where(eq(returnReviews.id, existing.id));
+        else if (qty > 0) await tx.insert(returnReviews).values({
+          id: randomUUID(), closingId, size, quantity: qty, condition: "other", driverNotes: note, disposition: "pending",
+        });
+      }
+      await tx.insert(auditLogs).values({
+        id: randomUUID(), userId: user.id, action: "resubmit", entity: "daily_closing",
+        entityId: closingId, before: { status: closing.status, smallExchanged: closing.smallExchanged, largeExchanged: closing.largeExchanged, smallReturned: closing.smallReturned, largeReturned: closing.largeReturned },
+        after: updated, reason: "Correção reenviada pelo motorista após solicitação da administração",
+      });
+    });
+    return NextResponse.json({ success: true, status: "submitted" });
+  } catch {
+    return NextResponse.json({ error: "Não foi possível reenviar a correção." }, { status: 500 });
+  }
+}
+
 export async function POST(request: NextRequest) {
   try {
     const user = await getAuthenticatedUser();
