@@ -45,12 +45,12 @@ const initialForm: FormState = {
 const formatDate = (value: string) => new Date(value).toLocaleDateString("pt-BR", { timeZone: "UTC" });
 const money = (value: string) => Number(value || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
-function Field({ label, value, onChange, type = "number", step = "0.01" }: {
-  label: string; value: string; onChange: (value: string) => void; type?: string; step?: string;
+function Field({ label, value, onChange, type = "number", step = "0.01", disabled = false }: {
+  label: string; value: string; onChange: (value: string) => void; type?: string; step?: string; disabled?: boolean;
 }) {
   return <label className="block">
     <span className="mb-1.5 block text-xs font-semibold text-[#776b76]">{label}</span>
-    <input type={type} min="0" step={step} value={value} onChange={e => onChange(e.target.value)}
+    <input type={type} min="0" step={step} value={value} disabled={disabled} onChange={e => onChange(e.target.value)}
       className="h-12 w-full rounded-xl border border-[#eadfe6] bg-white px-3 text-base font-semibold text-[#332832] outline-none focus:border-[#b54c74] focus:ring-2 focus:ring-[#f7e3eb]" />
   </label>;
 }
@@ -154,7 +154,7 @@ export default function DriverHome({ name }: { name: string }) {
               <h3 className="mb-3 text-sm font-bold">Vendas e recebimentos</h3>
               <div className="grid grid-cols-2 gap-3">
                 <Field label="Total vendido (R$)" value={form.grossSalesTotal} onChange={v => update("grossSalesTotal", v)} />
-                <Field label="Dinheiro recebido (R$)" value={form.cashReceived} onChange={v => update("cashReceived", v)} />
+                <Field label="Dinheiro recebido (R$)" value={form.cashReceived} onChange={v => update("cashReceived", v)} disabled={correcting} />
                 <Field label="Pix recebido (R$)" value={form.pixReceived} onChange={v => update("pixReceived", v)} />
                 <Field label="Vendas faturadas (R$)" value={form.invoicedSales} onChange={v => update("invoicedSales", v)} />
                 <Field label="Quantidade de notas faturadas" value={form.invoicedSaleCount} step="1" onChange={v => update("invoicedSaleCount", v)} />
@@ -175,7 +175,7 @@ export default function DriverHome({ name }: { name: string }) {
 
             <section>
               <h3 className="mb-3 text-sm font-bold">Combustível</h3>
-              <Field label={`Valor retirado do caixa da rota (limite: ${money(String(limit))})`} value={form.fuelCashWithdrawalTotal} onChange={v => update("fuelCashWithdrawalTotal", v)} />
+              <Field label={`Valor retirado do caixa da rota (limite: ${money(String(limit))})`} value={form.fuelCashWithdrawalTotal} onChange={v => update("fuelCashWithdrawalTotal", v)} disabled={correcting} />
               <p className="mt-2 text-xs text-[#9b8e98]">Informe somente o valor abastecido. Esse valor sai do dinheiro da própria rota, não é adiantamento da empresa.</p>
             </section>
 
