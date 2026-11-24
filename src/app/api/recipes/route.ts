@@ -59,15 +59,15 @@ export async function POST(request: NextRequest) {
     const gasEnergyCost = amount(body.gasEnergyCost, 2);
     const laborCost = amount(body.laborCost, 2);
     const otherCost = amount(body.otherCost, 2);
-    const rows = Array.isArray(body.ingredients) ? body.ingredients : [];
+    const rows: unknown[] = Array.isArray(body.ingredients) ? body.ingredients : [];
     if (!name || name.length > 160 || !flavorId || !["small", "large"].includes(size) || !Number.isInteger(yieldQuantity) || yieldQuantity < 1 || yieldQuantity > 10000 ||
       packagingCost === null || gasEnergyCost === null || laborCost === null || otherCost === null || rows.length === 0 || rows.length > 100) {
       return NextResponse.json({ error: "Confira nome, sabor, tamanho, rendimento, custos e ingredientes da receita." }, { status: 400 });
     }
-    const parsed = rows.map((row: { ingredientId?: unknown; quantity?: unknown }) => ({
-      ingredientId: typeof row.ingredientId === "string" ? row.ingredientId : "",
-      quantity: amount(row.quantity, 3),
-    }));
+    const parsed: { ingredientId: string; quantity: number | null }[] = rows.map((value: unknown) => {
+      const row = value && typeof value === "object" ? value as { ingredientId?: unknown; quantity?: unknown } : {};
+      return { ingredientId: typeof row.ingredientId === "string" ? row.ingredientId : "", quantity: amount(row.quantity, 3) };
+    });
     if (parsed.some(row => !row.ingredientId || row.quantity === null || row.quantity <= 0) || new Set(parsed.map(row => row.ingredientId)).size !== parsed.length) {
       return NextResponse.json({ error: "Cada ingrediente deve ser único e ter uma quantidade maior que zero." }, { status: 400 });
     }
