@@ -27,7 +27,7 @@ export async function GET() {
     const today = new Date().toISOString().slice(0,10);
     const items = rows.map(row => ({ ...row.receivable, customerName: row.customerName, description: row.saleNote || "Venda faturada",
       status: Number(row.receivable.paidAmount) >= Number(row.receivable.amount) ? "paid" :
-        row.receivable.dueDate < today ? "overdue" : Number(row.receivable.paidAmount) > 0 ? "partial" : "open" }));
+        (row.receivable.dueDate instanceof Date ? row.receivable.dueDate.toISOString().slice(0,10) : String(row.receivable.dueDate).slice(0,10)) < today ? "overdue" : Number(row.receivable.paidAmount) > 0 ? "partial" : "open" }));
     return NextResponse.json({ customers: customerRows, receivables: items }, { headers: { "Cache-Control": "no-store" } });
   } catch { return NextResponse.json({ error: "Não foi possível carregar as contas a receber." }, { status: 500 }); }
 }
