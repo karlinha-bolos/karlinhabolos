@@ -1,0 +1,1 @@
+import {redirect} from "next/navigation";import {getAuthenticatedUser} from "@/lib/auth";import Reports from "@/components/reports";export const dynamic="force-dynamic";export default async function ReportsPage(){const user=await getAuthenticatedUser();if(!user)redirect("/login");if(user.role==="driver")redirect("/motorista");return <Reports/>;}
