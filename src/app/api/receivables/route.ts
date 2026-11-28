@@ -92,6 +92,8 @@ export async function POST(request: NextRequest) {
     }
     return NextResponse.json({ error: "Ação inválida." }, { status: 400 });
   } catch (error) {
+    if (error instanceof Error && error.message === "RECEIVABLE_NOT_FOUND") return NextResponse.json({ error: "Conta a receber não encontrada." }, { status: 404 });
+    if (error instanceof Error && error.message === "RECEIVABLE_BALANCE_EXCEEDED") return NextResponse.json({ error: "O recebimento não pode ser maior que o saldo em aberto." }, { status: 409 });
     if (error instanceof Error && error.message === "FACTORY_CASH_MISSING") return NextResponse.json({ error: "O caixa da fábrica ainda não está cadastrado." }, { status: 409 });
     if (error instanceof Error && error.message === "FACTORY_CASH_CLOSED") return NextResponse.json({ error: "Abra uma sessão do caixa da fábrica antes de registrar recebimento em dinheiro." }, { status: 409 });
     return NextResponse.json({ error: "Não foi possível registrar a operação financeira." }, { status: 500 });
