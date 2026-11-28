@@ -3,7 +3,7 @@
 Atualizado na preparação da fase de testes. Esta lista não substitui execução/evidências.
 
 ## Defeitos/riscos encontrados na revisão de código
-- **Saldo exibido no caixa pode estar incorreto:** a API carrega somente os 30 movimentos mais recentes e usa essa amostra para calcular o saldo da sessão. O cálculo deve usar o histórico completo (ou saldo acumulado confiável), mantendo apenas os 30 na lista visual.
+- **Saldo exibido no caixa (correção submetida, CI pendente):** a API agora calcula usando todos os movimentos da sessão e limita a 30 apenas a lista visual. Revalidar com histórico superior a 30 lançamentos.
 - **Concorrência em caixa:** despesas e fechamento dependem de leituras prévias; operações simultâneas podem causar saldo incorreto ou fechamento duplicado. Exigir testes concorrentes e correção antes de usar valores reais.
 - **Concorrência em contas a receber:** pagamentos calculam saldo a partir de uma leitura anterior e atualizam título sem bloqueio/condição de saldo; risco de dois pagamentos concorrentes excederem o total.
 - **Distribuição concorrente:** verificação de estoque e movimentos precisa de proteção contra dois envios simultâneos que consumam o mesmo estoque.
