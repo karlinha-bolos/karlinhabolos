@@ -42,3 +42,27 @@ Nunca commitar `.env.local`, credenciais, tokens ou senhas.
 6. Remova `ADMIN_PASSWORD` do ambiente após a execução.
 
 A senha é armazenada com scrypt e o cookie de sessão é HttpOnly, assinado e com validade de 8 horas. Não coloque segredos no Git.
+
+## Ambiente isolado de testes
+
+**Não use a URL do banco de produção.** Crie no TiDB Cloud um banco separado chamado `karlinhabolos_test` e gere credenciais exclusivas para ele. No ambiente local/Preview, configure:
+
+- `APP_ENV=test`
+- `DATABASE_URL`: URL TLS do banco `karlinhabolos_test`
+- `SESSION_SECRET`: segredo aleatório exclusivo de pelo menos 32 bytes
+
+Antes de qualquer migração, execute:
+
+```bash
+npm run db:test:check
+```
+
+O comando valida o marcador de ambiente, o segredo, o nome do banco configurado e o banco efetivamente selecionado pelo servidor. Ele apenas abre e encerra uma conexão; não cria tabelas nem altera dados. Se qualquer validação falhar, o processo é bloqueado.
+
+Somente depois de gerar e revisar os arquivos de migração, e após a conferência do banco isolado, use:
+
+```bash
+npm run db:test:migrate
+```
+
+Esse comando repete a verificação de segurança antes de chamar o Drizzle. Não configure o ambiente Preview com credenciais de produção. Não execute migrações até que o banco separado esteja criado e confirmado.

@@ -11,7 +11,9 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:check": "drizzle-kit check",
-    "admin:create": "node scripts/create-admin.mjs"
+    "admin:create": "node scripts/create-admin.mjs",
+    "db:test:check": "node scripts/check-test-db.mjs",
+    "db:test:migrate": "npm run db:test:check && drizzle-kit migrate"
   },
   "dependencies": {
     "drizzle-orm": "^0.44.7",
