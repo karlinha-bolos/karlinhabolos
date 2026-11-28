@@ -63,11 +63,13 @@ export async function POST(request: NextRequest) {
       const paymentMethod = body.paymentMethod;
       if (!receivableId || amount === null || !["cash", "pix", "other"].includes(paymentMethod))
         return NextResponse.json({ error: "Informe título, valor recebido e forma de pagamento." }, { status: 400 });
-      const [item] = await db.select().from(receivables).where(eq(receivables.id, receivableId)).limit(1);
-      if (!item) return NextResponse.json({ error: "Conta a receber não encontrada." }, { status: 404 });
-      const balance = Math.round((Number(item.amount) - Number(item.paidAmount)) * 100);
-      if (amount > balance) return NextResponse.json({ error: "O recebimento não pode ser maior que o saldo em aberto." }, { status: 409 });
       await db.transaction(async tx => {
+        const [item] = await tx.select().from(receivables).where(eq(receivables.id, receivableId)).limit(1).for("update");
+        if (!item) throw new Error("RECEIVABLE_NOT_FOUND");
+        const currentPaid = Math.round(Number(item.paidAmount) * 100);
+        const totalAmount = Math.round(Number(item.amount) * 100);
+        const currentBalance = totalAmount - currentPaid;
+        if (amount > currentBalance) throw new Error("RECEIVABLE_BALANCE_EXCEEDED");
         if (paymentMethod === "cash") {
           const [account] = await tx.select({ id: cashAccounts.id }).from(cashAccounts)
             .where(and(eq(cashAccounts.accountType, "factory"), eq(cashAccounts.active, true))).limit(1);
@@ -79,8 +81,8 @@ export async function POST(request: NextRequest) {
             movementType: "entry", paymentMethod: "cash", amount: (amount / 100).toFixed(2),
             description: "Recebimento de conta faturada", referenceId: receivableId, createdBy: user.id });
         }
-        const nextPaid = Math.round(Number(item.paidAmount) * 100) + amount;
-        const status = nextPaid >= Math.round(Number(item.amount) * 100) ? "paid" : "partial";
+        const nextPaid = currentPaid + amount;
+        const status = nextPaid >= totalAmount ? "paid" : "partial";
         await tx.insert(receivablePayments).values({ id: randomUUID(), receivableId, amount: (amount / 100).toFixed(2), paymentMethod, receivedBy: user.id });
         await tx.update(receivables).set({ paidAmount: (nextPaid / 100).toFixed(2), status }).where(eq(receivables.id, receivableId));
         await tx.insert(auditLogs).values({ id: randomUUID(), userId: user.id, action: "payment", entity: "receivable", entityId: receivableId,
